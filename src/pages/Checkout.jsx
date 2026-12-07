@@ -11,7 +11,6 @@ import { useToast } from '../context/ToastContext';
 import { orderParams } from '../lib/api/orders';
 import { supabase } from '../lib/supabaseClient';
 import { getDistricts, getThanas, calculateDeliveryCharge } from '../data/bangladeshLocations';
-import { sendNtfyOrderNotification } from '../lib/ntfyNotifier';
 import { settingsParams, DEFAULT_CHECKOUT_FIELD_SETTINGS } from '../lib/api/settings';
 import { trackEvent } from '../lib/tracker';
 import { trackMetaPurchase, trackMetaInitiateCheckout } from '../lib/metaPixel';
@@ -433,21 +432,8 @@ const Checkout = () => {
                 totalAmount: totalWithDelivery.toFixed(2)
             };
 
-            // The Telegram alert is sent by the database when the order is saved
-            // (trigger on order_items, see telegram_server_alerts_part2_trigger.sql).
-
-            // Send real-time phone push notification via ntfy (Works on iOS & Android lock screen)
-            sendNtfyOrderNotification({
-                orderId: orderDisplayId,
-                customerName: formData.name.trim() || 'Valued Customer',
-                phone: cleanPhone || formData.phone,
-                address: formData.address,
-                district: formData.district,
-                thana: formData.thana,
-                totalAmount: totalWithDelivery,
-                paymentMethod: formData.paymentMethod,
-                items: preparedItems
-            }).catch(err => console.error("ntfy notification failed:", err));
+            // Telegram and ntfy phone alerts are sent by the database when the order is saved
+            // (trigger on order_items, see ntfy_server_alerts.sql).
 
             fetch(import.meta.env.VITE_GOOGLE_SCRIPT_URL, {
                 method: 'POST',

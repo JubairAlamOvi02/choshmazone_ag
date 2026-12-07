@@ -545,7 +545,18 @@ const AdminOrders = () => {
     const [isTestingTelegram, setIsTestingTelegram] = useState(false);
     const [isTestingNtfy, setIsTestingNtfy] = useState(false);
     const [showNtfyModal, setShowNtfyModal] = useState(false);
-    const ntfyTopic = getNtfyTopic();
+    const [ntfyTopic, setNtfyTopic] = useState('');
+
+    // The ntfy topic is secret: load it from the database (admins only) when the popup opens
+    const openNtfyModal = async () => {
+        setShowNtfyModal(true);
+        if (ntfyTopic) return;
+        try {
+            setNtfyTopic(await getNtfyTopic());
+        } catch (e) {
+            showToast('Could not load the alert topic: ' + e.message, 'error');
+        }
+    };
 
     // Order Status & Partial Payment Management States
     const [orderStatuses, setOrderStatuses] = useState(DEFAULT_ORDER_STATUSES);
@@ -947,7 +958,7 @@ const AdminOrders = () => {
             const res = await testNtfyNotification();
             showToast(res.message, res.success ? 'success' : 'error');
             if (res.success) {
-                alert(`🚀 ${res.message}\n\nMake sure your phone is subscribed to topic:\n👉 ${res.topic}`);
+                alert(`🚀 ${res.message}\n\nMake sure your phone is subscribed to topic:\n👉 ${ntfyTopic}`);
             } else {
                 alert('Test failed: ' + res.message);
             }
@@ -989,7 +1000,7 @@ const AdminOrders = () => {
 
                     {/* ntfy Instant Phone Push Setup & Test */}
                     <button 
-                        onClick={() => setShowNtfyModal(true)}
+                        onClick={openNtfyModal}
                         title="Setup & Test real-time lock screen phone alerts on Android & iPhone (ntfy)"
                         className="flex items-center gap-1.5 px-4 py-2.5 bg-gradient-to-r from-amber-500 to-orange-500 text-white rounded-xl text-xs font-bold hover:brightness-110 transition-all font-outfit uppercase tracking-wider shadow-xs cursor-pointer"
                     >
@@ -1921,7 +1932,7 @@ const AdminOrders = () => {
                                 </p>
                                 <div className="flex items-center justify-between gap-2 p-3 bg-white border border-amber-300 rounded-xl">
                                     <code className="font-mono font-bold text-amber-800 text-sm select-all">
-                                        {ntfyTopic}
+                                        {ntfyTopic || 'Loading...'}
                                     </code>
                                     <CopyButton
                                         text={ntfyTopic}
