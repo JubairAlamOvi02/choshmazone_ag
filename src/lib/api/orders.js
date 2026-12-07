@@ -5,12 +5,17 @@ import { cacheManager } from '../cache';
 export const orderParams = {
     // Create a new order with its items
     create: async (orderData, items) => {
-        // 1. Insert into 'orders' table
-        const { data: order, error: orderError } = await supabase
+        // 1. Insert into 'orders' table.
+        // The ID is generated here because guests are not allowed to read orders back
+        // (no .select() after insert), which keeps customer data private.
+        const order = {
+            ...orderData,
+            id: crypto.randomUUID(),
+            created_at: new Date().toISOString()
+        };
+        const { error: orderError } = await supabase
             .from('orders')
-            .insert([orderData])
-            .select()
-            .single();
+            .insert([{ ...orderData, id: order.id }]);
 
         if (orderError) throw orderError;
 
@@ -97,58 +102,35 @@ export const orderParams = {
         if (cached) return cached;
 
         try {
-            const { data, error } = await supabase
-                .from('order_items')
-                .select(`
-                    id,
-                    created_at,
-                    products (
-                        id,
-                        name,
-                        price,
-                        image_url,
-                        images,
-                        stock_quantity,
-                        category,
-                        is_active,
-                        variants
-                    ),
-                    orders (
-                        status
-                    )
-                `)
-                .order('created_at', { ascending: false })
-                .limit(limit * 4);
+            // RPC returns only product IDs + purchase time (orders are not publicly readable)
+            const { data: recent, error } = await supabase
+                .rpc('get_recent_purchased_products', { p_limit: limit * 4 });
 
             if (error) throw error;
-            if (!data || data.length === 0) return [];
+            if (!recent || recent.length === 0) return [];
 
-            const seenProductIds = new Set();
+            const { data: products, error: productsError } = await supabase
+                .from('products')
+                .select('id, name, price, image_url, images, stock_quantity, category, is_active, variants')
+                .in('id', recent.map(r => r.product_id));
+
+            if (productsError) throw productsError;
+
+            const productsById = new Map((products || []).map(p => [p.id, p]));
             const recentProducts = [];
 
-            for (const item of data) {
+            for (const { product_id, purchased_at } of recent) {
+                const product = productsById.get(product_id);
                 // Ensure product exists and is active
-                if (!item.products || !item.products.id || item.products.is_active === false) {
-                    continue;
-                }
-                // Skip cancelled orders if status is available
-                if (item.orders && item.orders.status === 'cancelled') {
-                    continue;
-                }
-                // De-duplicate products so unique items are displayed
-                if (!seenProductIds.has(item.products.id)) {
-                    seenProductIds.add(item.products.id);
-                    recentProducts.push({
-                        ...item.products,
-                        title: item.products.name,
-                        image: item.products.image_url,
-                        images: item.products.images || [],
-                        purchased_at: item.created_at
-                    });
-                }
-                if (recentProducts.length >= limit) {
-                    break;
-                }
+                if (!product || product.is_active === false) continue;
+                recentProducts.push({
+                    ...product,
+                    title: product.name,
+                    image: product.image_url,
+                    images: product.images || [],
+                    purchased_at
+                });
+                if (recentProducts.length >= limit) break;
             }
 
             // Cache for 3 minutes for high responsiveness

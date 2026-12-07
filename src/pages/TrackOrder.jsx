@@ -11,7 +11,6 @@ const TrackOrder = () => {
     const [step, setStep] = useState(1); // 1: Phone Input, 2: OTP Input, 3: Orders List
     const [phone, setPhone] = useState('');
     const [otp, setOtp] = useState('');
-    const [generatedOtp, setGeneratedOtp] = useState('');
     const [email, setEmail] = useState('');
     const [orders, setOrders] = useState([]);
     const [loading, setLoading] = useState(false);
@@ -41,73 +40,27 @@ const TrackOrder = () => {
             return;
         }
 
-        const local11 = '0' + cleanDigits; // 017XXXXXXXX
-        const intlFormat = '+880' + cleanDigits; // +88017XXXXXXXX
-        const digits13 = '880' + cleanDigits; // 88017XXXXXXXX
-        const tenDigits = cleanDigits; // 17XXXXXXXX
-
         setLoading(true);
         try {
-            // Search for orders linked to this phone number in any common format in the shipping_address JSONB column
-            const { data, error } = await supabase
-                .from('orders')
-                .select(`
-                    *,
-                    order_items (
-                        *,
-                        products (*)
-                    )
-                `)
-                .or(`shipping_address->>phone.eq.${local11},shipping_address->>phone.eq.${intlFormat},shipping_address->>phone.eq.${digits13},shipping_address->>phone.eq.${tenDigits}`)
-                .order('created_at', { ascending: false });
-
+            // The code is generated, stored and emailed by the database (see secure_orders_rls.sql).
+            // No order data reaches the browser until the code is verified.
+            const { data, error } = await supabase.rpc('request_tracking_otp', { p_phone: cleanDigits });
             if (error) throw error;
 
-            if (!data || data.length === 0) {
-                showToast("No orders found for this phone number.", "error");
-                setLoading(false);
+            const errorMessages = {
+                not_found: "No orders found for this phone number.",
+                no_email: "Order found but no email associated with this order.",
+                too_soon: "A code was just sent. Please wait a minute before trying again.",
+                invalid_phone: "Please enter a valid 10-digit mobile number after +880 (e.g. 1712345678)"
+            };
+            if (data?.error) {
+                showToast(errorMessages[data.error] || "Something went wrong while searching for orders.", "error");
                 return;
             }
 
-            // Extract email from the most recent order for verification
-            const latestOrder = data[0];
-            const customerEmail = latestOrder.shipping_address?.email;
-
-            if (!customerEmail) {
-                showToast("Order found but no email associated with this order.", "error");
-                setLoading(false);
-                return;
-            }
-
-            setEmail(customerEmail);
-            setOrders(data);
-
-            // Generate a 6-digit OTP
-            const newOtp = Math.floor(100000 + Math.random() * 900000).toString();
-            setGeneratedOtp(newOtp);
-
-            // Trigger email script
-            try {
-                fetch(import.meta.env.VITE_GOOGLE_SCRIPT_URL, {
-                    method: 'POST',
-                    mode: 'no-cors',
-                    body: JSON.stringify({
-                        action: "sendOTP",
-                        email: customerEmail,
-                        otp: newOtp,
-                        phone: intlFormat
-                    })
-                });
-            } catch (err) {
-                console.error("Failed to trigger email script:", err);
-            }
-
-            console.log(`[AUTH] OTP for ${customerEmail}: ${newOtp}`);
-
-            const [local, domain] = customerEmail.split('@');
-            const maskedEmail = local.substring(0, 1) + "***" + local.substring(local.length - 1) + "@" + domain;
-
-            showToast(`Verification code sent to ${maskedEmail}`, "success");
+            setEmail(data.masked_email);
+            setOtp('');
+            showToast(`Verification code sent to ${data.masked_email}`, "success");
             setStep(2);
         } catch (error) {
             console.error('Track Order Error:', error);
@@ -117,20 +70,40 @@ const TrackOrder = () => {
         }
     };
 
-    const handleOtpSubmit = (e) => {
+    const handleOtpSubmit = async (e) => {
         e.preventDefault();
-        if (otp === generatedOtp) {
+        setLoading(true);
+        try {
+            const { data, error } = await supabase.rpc('verify_tracking_otp', {
+                p_phone: phone.replace(/\D/g, ''),
+                p_otp: otp.trim()
+            });
+            if (error) throw error;
+
+            if (data?.error) {
+                const errorMessages = {
+                    invalid: "Incorrect code.",
+                    expired: "This code has expired. Please request a new one.",
+                    too_many_attempts: "Too many incorrect attempts. Please request a new code."
+                };
+                showToast(errorMessages[data.error] || "Incorrect code.", "error");
+                return;
+            }
+
+            setOrders(data?.orders || []);
             showToast("Verification successful!", "success");
             setStep(3);
-        } else {
-            showToast("Incorrect code.", "error");
+        } catch (error) {
+            console.error('Track Order Verify Error:', error);
+            showToast("Something went wrong. Please try again.", "error");
+        } finally {
+            setLoading(false);
         }
     };
 
     const resetFlow = () => {
         setStep(1);
         setOtp('');
-        setGeneratedOtp('');
         setExpandedOrder(null);
     };
 
@@ -215,7 +188,7 @@ const TrackOrder = () => {
                                     required
                                     className="w-full px-4 py-5 rounded-xl border border-border text-center text-4xl font-bold tracking-[0.3em] focus:ring-4 focus:ring-secondary/5 focus:border-secondary outline-none transition-all font-outfit shadow-inner"
                                 />
-                                <Button type="submit" variant="primary" size="large" className="w-full shadow-xl shadow-primary/20">
+                                <Button type="submit" variant="primary" size="large" className="w-full shadow-xl shadow-primary/20" disabled={loading}>
                                     Verify & Track
                                 </Button>
                             </form>
