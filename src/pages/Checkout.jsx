@@ -519,7 +519,7 @@ const Checkout = () => {
             });
 
             clearCart();
-            navigate('/order-success');
+            navigate('/order-success', { state: { orderId: orderDisplayId, hasEmail: Boolean(formData.email?.trim()) } });
         } catch (error) {
             if (error.code === 'PRICE_CHANGED') {
                 // Cart had out-of-date prices: update them and let the customer confirm the new total

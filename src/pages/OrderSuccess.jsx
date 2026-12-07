@@ -1,13 +1,17 @@
 import React from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useLocation } from 'react-router-dom';
 import { CheckCircle } from 'lucide-react';
 import Navbar from '../components/Navbar';
 import Footer from '../components/Footer';
 import Button from '../components/Button';
 
 const OrderSuccess = () => {
-    // Generate a random order ID for display
-    const [orderId] = React.useState(() => Math.floor(100000 + Math.random() * 900000));
+    // Real order ID (first 8 characters, same format as the admin panel), passed from checkout.
+    // Kept in browser history state, so it survives a page refresh.
+    const location = useLocation();
+    const orderId = location.state?.orderId;
+    // The confirmation email is only sent when the customer entered an email (it is optional).
+    const hasEmail = Boolean(location.state?.hasEmail);
 
     return (
         <div className="min-h-screen bg-white">
@@ -20,10 +24,14 @@ const OrderSuccess = () => {
                     </h1>
                     <div className="bg-gray-50 border border-border rounded-xl p-8 mb-10">
                         <p className="text-lg text-text-main font-outfit mb-4">
-                            Your order <strong className="text-primary tracking-widest font-bold">#{orderId}</strong> has been successfully placed.
+                            {orderId ? (
+                                <>Your order <strong className="text-primary tracking-widest font-bold">#{orderId}</strong> has been successfully placed.</>
+                            ) : (
+                                <>Your order has been successfully placed.</>
+                            )}
                         </p>
                         <p className="text-sm text-text-muted font-outfit">
-                            We've sent a confirmation email with all your order details.
+                            {hasEmail && "We've sent a confirmation email with all your order details. "}
                             Our team will start processing it right away!
                         </p>
                     </div>
