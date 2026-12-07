@@ -22,3 +22,8 @@ dist-ssr
 *.njsproj
 *.sln
 *.sw?
+
+# Local secrets (Vercel has its own copies in Project Settings > Environment Variables)
+.env
+.env.local
+.env.*.local
