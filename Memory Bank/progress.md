@@ -605,3 +605,17 @@
 
 
 
+- Task 115 (Security Hardening: Order Data, Pricing & Order Alerts): Completed (December 2026)
+  - Closed the order data leak: visitors can no longer read `orders`, `order_items` or `profiles`; customers read only their own orders; admins manage everything via `is_admin()` policies (`secure_orders_rls_part1_safe.sql`, `secure_orders_rls_part2_lockdown.sql`, `secure_profiles.sql`).
+  - Replaced the mock Track Order OTP with a real server-side email OTP (`request_tracking_otp` / `verify_tracking_otp`, `tracking_otps` table: hashed code, 10-minute expiry, 5 attempts, 60-second resend). Orders are returned only after a correct code.
+  - Added `get_recent_purchased_products` (Recently Purchased widget) and `get_reviewer_names` (reviews) so public pages no longer need direct table access.
+  - Blocked role self-escalation on `profiles` (trigger `prevent_role_self_escalation`; self-insert only as `customer`).
+  - Server-side pricing: orders are placed only through the `place_order` RPC, which recalculates item, variant, lens package, delivery fee and total, and saves the order and items in one transaction. If prices changed, nothing is saved and the cart is updated (`PRICE_CHANGED` → `updateCartPrices` in `CartContext.jsx`). Direct inserts on `orders` / `order_items` are no longer allowed (`server_side_pricing_part1.sql`, `server_side_pricing_part2_lockdown.sql`).
+  - Order Success page now shows the real order number (first 8 characters of the order ID) and mentions the confirmation email only when an email was entered.
+  - Moved Telegram alerts to the database: `notify_new_order_telegram` + pg_net, token and chat ID in `private_config`. Alerts go to the team Telegram group "CZ Order Zone". The old bot token (public in the website code) was revoked in BotFather.
+  - Moved ntfy phone alerts to the database: `notify_new_order_ntfy`, new random secret topic in `private_config`; admin "Phone Alerts" popup loads it via `admin_ntfy_topic`. Old public topic retired.
+  - Single trigger `order_items_alerts` sends both alerts; each alert is isolated so a failure never cancels the order.
+  - Removed `VITE_TELEGRAM_BOT_TOKEN`, `VITE_TELEGRAM_CHAT_ID` and `VITE_NTFY_TOPIC`; stopped tracking `.env` in git (`.gitignore`). Vercel holds `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY`, `VITE_GOOGLE_SCRIPT_URL`.
+  - Verified: anon cannot read orders/profiles, insert orders, or call alert functions; 12 `place_order` pricing tests passed; live bundle contains no bot token, no Telegram API call and no old ntfy topic.
+  - Next: move Google Sheets order logging to the database; fix React hook warnings in `Input.jsx` and `ProductCard.jsx`; later bundle splitting (535 kB main chunk), shared checkout logic, tests, Meta CAPI, and removing the hardcoded master-admin email override in `AuthContext.jsx`.
+

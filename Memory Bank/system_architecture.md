@@ -24,7 +24,7 @@
     *   `Skeleton`: Global shimmering placeholder system for smooth loading transitions.
     *   `DashboardCharts`: Real-time data visualization using Recharts.
     *   `OrderTimeline`: State-driven progress tracking for fulfillment.
-    *   `TrackOrder`: Phone-based lookup and secure OTP verification flow.
+    *   `TrackOrder`: Phone-based lookup with a server-side email OTP (`request_tracking_otp` / `verify_tracking_otp` RPCs). The code is generated, hashed and checked in the database (10-minute expiry, 5 attempts, 60-second resend); orders are only returned after a correct code.
     *   `ScrollToTop`: Global scroll reset on route changes.
     *   `SearchBar`: Debounced multi-field filtering.
     *   **Checkout Logic**: Integrated quantity counters with real-time total and delivery charge recalculation.
@@ -37,7 +37,7 @@
     *   `Rich Text Engine`: Integrated `react-quill-new` for full HTML description support, maintaining React 19 compatibility.
     *   `Shopify-Style Variants`: Unified variant management UI for Color and Size combinations.
     *   `Unified Media Grid`: Drag-and-drop gallery with automatic primary image detection.
-    *   `Telegram Notifier`: Real-time instant phone push alerts for orders via Telegram Bot API with interactive test suite in Admin Orders.
+    *   `Telegram Notifier`: Admin "Telegram" test button only (`src/lib/telegramNotifier.js` calls the `admin_telegram_test` RPC). New-order alerts are sent by the database (see "Server-Side Order Alerts" below).
     *   `Promotional Content Engine`: Dynamic background image and live editable text for homepage banners via `site_settings`.
     *   `Hero Banner Dynamic Engine`: Database-driven Hero section on homepage with customizable photography, tag/badge, two-part heading with accent gold word, multiline description, and button styling token selector engine (Color/Style, Shape, Size, Icon) with Live Homepage Preview.
     *   `Dynamic Category & Collections System`: Database-driven category management with activation/deactivation toggles (`is_active`), featured status management, live tab filters, and dual-level Collections page architecture (All Collections + Featured Collections).
@@ -57,8 +57,8 @@
     *   `WooCommerce Bulk Exporter Engine`: Complete WordPress migration and synchronization pipeline (`src/lib/woocommerceExporter.js`, `ExportWooCommerceModal.jsx`, `export_woocommerce.js`) generating RFC 4180 / UTF-8 BOM CSV files mapped to standard WooCommerce column headers. Formats parent/variation hierarchies (colors, sizes, pricing, stock), combines product specifications into rich HTML descriptions, and consolidates public cloud image URLs for automated WordPress media ingestion.
     *   `Nationwide Steadfast Courier Logistics Engine`: Complete geographic database (`src/data/bangladeshLocations.js`) containing all 64 districts of Bangladesh + Dhaka Sub-Urban and 500+ upazilas and police stations (both administrative upazilas and metropolitan stations). Features dual-spelling aliases (`Chattogram` ↔ `Chittagong`, `Bogura` ↔ `Bogra`, `Jashore` ↔ `Jessore`, etc.) and an `Other / অন্যান্য` checkout fallback ensuring customers across any corner of Bangladesh can order effortlessly, with courier copy formatting in `Orders.jsx` optimized for Steadfast, Pathao, and RedX delivery systems.
     *   `Real-Time Order Alerting & Audio Engine`: Supabase Realtime channel subscription (`admin_realtime_orders_layout`) listening on PostgreSQL `public.orders` INSERT events in `AdminLayout.jsx`. Triggers an authentic cash register "Cha-Ching!" audio chime via `src/lib/orderSoundNotifier.js` (Web Audio API + `/sounds/cha-ching.mp3`), hardware vibration pattern (`navigator.vibrate`), system push notification, and an interactive animated floating toast banner with volume controls (`Volume2`/`VolumeX`).
-    *   `ntfy.sh Instant Mobile Push Notifier`: Lightweight, zero-cost push notification service (`src/lib/ntfyNotifier.js`) delivering instant high-priority alerts to store managers on Android and iOS via ntfy.sh without requiring paid Apple Developer accounts or Firebase credentials. Supports priority levels, cash emojis, and interactive action buttons (`View Order`, `Call Customer`).
-    *   `Interactive Telegram Bot Dispatcher`: Order notification pipeline (`src/lib/telegramNotifier.js`) equipped with Telegram `inline_keyboard` interactive buttons, allowing admins to inspect order details or call the customer directly from their Telegram chat.
+    *   `ntfy.sh Instant Mobile Push Notifier`: Zero-cost high-priority phone alerts on Android and iOS via the free ntfy app, with `View Order`, `Call` and `WhatsApp` action buttons. Sent by the database to a secret topic; the admin "Phone Alerts" popup (`src/lib/ntfyNotifier.js`) loads the topic via the `admin_ntfy_topic` RPC and sends tests via `admin_ntfy_test`.
+    *   `Interactive Telegram Bot Dispatcher`: HTML order summary with `inline_keyboard` buttons (`View in Admin`, `WhatsApp Customer`) sent by the database to the team Telegram group "CZ Order Zone".
     *   `Dynamic Contact Page CMS`: Database-driven Contact Us module (`src/pages/Contact.jsx`) connected to `site_settings` for dynamic headings, subtitles, showroom addresses, email support, and hotline numbers. Managed in `src/pages/admin/MediaManager.jsx` (Section 6) with a side-by-side real-time interactive preview replicating the public design.
     *   `ChoshmaZone Spotlight Media Engine`: Comprehensive brand storytelling suite comprising `SpotlightManager.jsx` in the admin panel and `ChoshmaZoneSpotlight.jsx` on the homepage. Supports embedded MP4/WebM videos and lifestyle photography, dynamic video playback modals with auto-play/mute controls, and product tag pill links. Settings persist in `site_settings` under key `spotlight_settings`.
     *   `Recently Viewed Eyewear Real-Time Engine`: Client-side persistent browsing history (`src/components/RecentlyViewed.jsx`) hydrated and verified directly against Supabase via `products.js` (`fetchRecentlyViewed`), ensuring live inventory badges ("In Stock" / "Out of Stock"), formatted BDT pricing, and instant "Add to Bag".
@@ -71,7 +71,8 @@
         - Automatic 3-product Free Delivery engine with incentive progress messaging (*"আর ১টি পণ্য যোগ করলেই পাচ্ছেন সম্পূর্ণ ফ্রি ডেলিভারি!"*).
         - Optional Email field with helper copy for digital invoicing.
         - Dynamic Steadfast logistics tiers: ৳70 (Dhaka inside), ৳100 (Dhaka Sub-Urban: Gazipur, Narayanganj, Savar, Keraniganj), ৳120 (Outside Dhaka), or ৳0 (Free Delivery on 3+ items).
-        - Multi-tier real-time stock verification against Supabase, instant Telegram alerts, ntfy push notifications, Google Sheets sync, and Meta Pixel `Purchase` tracking.
+        - Orders are placed through the `place_order` RPC, which recalculates every price, lens package, delivery fee and the total in the database. If the customer's total does not match, nothing is saved and the cart is updated to the current prices (`PRICE_CHANGED` → `updateCartPrices`).
+        - After saving: Telegram and ntfy alerts (database trigger), Google Sheets sync (still from the browser), Meta Pixel `Purchase` tracking. The success page shows the real order number (first 8 characters of the order ID).
     *   `Modular Phone Validation Utility`: Dedicated library (`src/lib/phoneValidation.js`) centralizing Bangladesh 11-digit mobile validation (`normalizeBDPhone`, `isValidBDPhone`), preventing duplicate definitions across checkout entry points and ensuring optimal Vite chunk splitting.
 
     *   `Facebook Catalog RSS/Atom XML Feed`: Serverless XML feed generator (`api/catalog.js`) compliant with Meta Commerce Manager specifications, featuring strict XML character entity escaping and sanitized URLs.
@@ -92,6 +93,19 @@
 *   **PostgreSQL**: Stores relational data.
 *   **Storage Buckets**: Stores product images.
 *   **Edge Functions** (Optional): For complex server-side logic (e.g., payment webhooks), though mostly achievable via client + RLS for this scope.
+*   **Database Functions (RPCs, `SECURITY DEFINER`, `search_path = public, pg_temp`)**: logic that must not be trusted to the browser.
+    *   `place_order(p_order, p_items, p_expected_total)`: authoritative pricing; saves the order and its items in one transaction.
+    *   `request_tracking_otp` / `verify_tracking_otp`: Track Order email OTP.
+    *   `get_recent_purchased_products(p_limit)`: product IDs only, for the "Recently Purchased" widget.
+    *   `get_reviewer_names(p_ids)`: reviewer display names without exposing profiles.
+    *   Alerts: `notify_new_order_telegram`, `notify_new_order_ntfy`, `send_telegram`, `send_ntfy` (not callable from the browser); admin-only helpers `admin_telegram_test`, `admin_ntfy_test`, `admin_ntfy_topic`, `admin_http_result`.
+*   **pg_net**: outgoing HTTP from the database (Telegram, ntfy, Apps Script OTP email). Requests are sent after the transaction commits; replies are in `net._http_response`.
+*   **`private_config` table**: secrets (Telegram bot token, Telegram chat ID, ntfy topic, Apps Script URL). RLS on with no policies, so only database functions can read it.
+
+### Server-Side Order Alerts
+*   Trigger `order_items_alerts` (AFTER INSERT on `order_items`, once per statement) calls `notify_new_order_telegram` and `notify_new_order_ntfy` for each new order. Each alert runs in its own exception block, so a failed alert never cancels the order or the other alert.
+*   Telegram goes to the team group "CZ Order Zone"; ntfy goes to a secret random topic. Neither the bot token nor the topic is in the website code.
+*   If Telegram upgrades the group (its ID changes), fetch the new ID with `net.http_get(.../getUpdates)` and update `private_config.telegram_chat_id`.
 
 ---
 
@@ -193,6 +207,19 @@
 *   `device_type` (Text)
 *   `created_at` (Timestamp)
 
+#### 10. `private_config`
+*Secrets readable only by database functions (RLS on, no policies).*
+*   `key` (Text, Primary Key) - `telegram_bot_token`, `telegram_chat_id`, `ntfy_topic`, `google_script_url`
+*   `value` (Text)
+
+#### 11. `tracking_otps`
+*Track Order one-time codes (RLS on, no policies).*
+*   `phone` (Text, Primary Key) - 10 digits, e.g. 17XXXXXXXX
+*   `otp_hash` (Text) - sha256 of the code
+*   `attempts` (Integer, max 5)
+*   `expires_at` (Timestamp, 10 minutes)
+*   `created_at` (Timestamp)
+
 ### B. Relationships
 *   `profiles` 1:N `orders`
 *   `orders` 1:N `order_items`
@@ -205,18 +232,21 @@
 ## 4. Authentication & Authorization Flow
 
 ### Security Policies (RLS)
+*(Security hardening, December 2026.)*
 1.  **Public Access**:
     *   `products`: SELECT (Read-only) for everyone.
+    *   Visitors cannot read `orders`, `order_items` or `profiles`. Public pages use RPCs that return only what they need (`get_recent_purchased_products`, `get_reviewer_names`, Track Order OTP).
 2.  **Order Placement**:
-    *   `orders`: INSERT for everyone (Guests and Authenticated). SELECT for admins or matching `user_id`.
-    *   `order_items`: INSERT for everyone. SELECT matching parent order.
+    *   No direct INSERT on `orders` / `order_items` for anyone except admins. Customers place orders only through the `place_order` RPC (server-side pricing, `user_id = auth.uid()`, status `pending`).
+    *   `orders` / `order_items`: customers can SELECT their own (matching `user_id`).
     *   **Data Integrity update**: The foreign key `product_id` is set to `ON DELETE SET NULL`. This ensures that when an Admin permanently deletes a product, the historical order record remains intact (with `product_id` becoming null), preventing foreign key violation errors (409 Conflict).
 3.  **Authenticated Data**:
-    *   `profiles`: SELECT/UPDATE own profile.
-4.  **Admin Access**:
+    *   `profiles`: SELECT own profile; INSERT own profile only with `role = 'customer'`. The trigger `prevent_role_self_escalation` stops anyone except an admin from changing a role.
+4.  **Admin Access** (`is_admin()`: `profiles.role = 'admin'` for `auth.uid()`):
     *   `products`: Full CRUD permissions.
-    *   `orders`: Full CRUD permissions (Admins manage statuses and deletion).
-    *   `profiles`: Read access for user/customer management list.
+    *   `orders` / `order_items`: "Admins manage orders" / "Admins manage order items" (ALL).
+    *   `profiles`: "Admins manage profiles" (ALL).
+5.  **Private tables**: `private_config` and `tracking_otps` have RLS on and no policies (database functions only).
 
 ### Application Flow
 1.  **Login**: User submits credentials to `/login`.
@@ -261,9 +291,17 @@ Given the constraints of traditional cPanel hosting (MySQL-centric) versus our m
 *   **Protocol**: `POST` requests with `mode: 'no-cors'`.
 *   **Rationale**: Browser CORS policies strictly block cross-origin requests to Google Scripts unless the script is deployed as a Web App with access set to "Anyone" and the client uses opaque (`no-cors`) requests. This allows data submission (fire-and-forget) without requiring complex backend proxies.
 
-### Mobile Notification Strategy: Telegram Bot API
-*   **Protocol**: HTTPS `POST` directly to `https://api.telegram.org/bot<TOKEN>/sendMessage` with HTML formatting.
-*   **Rationale**: Zero cost, zero SMS/subscription fees, instant sound push notifications delivered directly to the store owner's mobile device (iOS/Android) upon order creation. Contains comprehensive customer, shipping, itemized variant, and payment breakdown. Includes client-side fallback to ensure checkout never fails even if notification services encounter network anomalies.
+*   **Current use**: Google Sheets order logging is still sent from the browser to `VITE_GOOGLE_SCRIPT_URL` (planned to move to the database like the alerts). The Track Order OTP email is sent by the database (`request_tracking_otp` → Apps Script `sendOTP`, URL in `private_config.google_script_url`).
+
+### Mobile Notification Strategy: Telegram Bot API + ntfy (server-side)
+*   **Protocol**: the database sends HTTPS `POST` via pg_net to `https://api.telegram.org/bot<TOKEN>/sendMessage` (HTML) and to `https://ntfy.sh` (JSON, secret topic), from the `order_items_alerts` trigger.
+*   **Rationale**: zero cost, instant sound alerts to the team's phones. The token and topic stay in `private_config`, so visitors cannot read orders or send fake alerts. Prices in the alert are the database-checked ones.
+*   **History**: until December 2026 the browser sent these alerts with `VITE_TELEGRAM_BOT_TOKEN` / `VITE_NTFY_TOPIC` embedded in the website code. Those values were public; the bot token was revoked and the topic replaced.
+
+### Hosting & Environment Variables (current)
+*   Frontend on **Vercel**, auto-deployed from GitHub `master` (domain choshmazone.com).
+*   Vercel Environment Variables (Production): `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY`, `VITE_GOOGLE_SCRIPT_URL`.
+*   `.env` is git-ignored (`.gitignore`); it was removed from git tracking in December 2026. Never put secrets in `VITE_*` variables: Vite embeds them in the public website code.
 
 ### Meta Ad Tracking Strategy: Meta Pixel & Conversions API (CAPI) Preparation
 *   **Client-Side Tracking (`src/lib/metaPixel.js`)**: Meta Pixel (ID: `28809507428687294`) embedded in `index.html` with advanced initialization.

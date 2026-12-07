@@ -27,13 +27,13 @@ We are building a robust, stylish ecommerce website dedicated to selling sunglas
     - **Automated 3-Product Free Delivery**: Dynamic incentive banner (*"আর ১টি পণ্য যোগ করলেই ফ্রি ডেলিভারি!"*) that automatically zeroes out delivery fees (Free / ৳0) across Bangladesh when $\ge 3$ items are selected.
     - **Steadfast Delivery Routing**: ৳70 inside Dhaka, ৳100 Dhaka Sub-Urban (Gazipur, Narayanganj, Savar, Keraniganj), and ৳120 outside Dhaka.
     - **Integrated Item Controls**: Quantity stepper `[ − ] [ qty ] [ + ]` paired with an icon-only delete button `[ 🗑️ ]` located directly above the stepper.
-    - **Full Checkout Page (`Checkout.jsx`)**: Synchronized with the 3-product free shipping rule, multi-tiered stock validation, fault-tolerant line item persistence (`variant_info` JSONB) with automated rollback, strict 11-digit Bangladesh phone validation (`013`–`019`), nationwide coverage across all **64 districts** and **500+ thanas**, Cash on Delivery, and bKash payment support.
+    - **Full Checkout Page (`Checkout.jsx`)**: Synchronized with the 3-product free shipping rule, multi-tiered stock validation, fault-tolerant line item persistence (`variant_info` JSONB), server-side pricing and atomic order saving through the `place_order` database function (stale cart prices are updated instead of saved), real order number on the success page, strict 11-digit Bangladesh phone validation (`013`–`019`), nationwide coverage across all **64 districts** and **500+ thanas**, Cash on Delivery, and bKash payment support.
 - **Meta Ad Conversion Tracking**: Full Meta Pixel integration (`src/lib/metaPixel.js`) featuring Advanced Matching (`ph`, `em`, `fn`, `ln`, `ct`, `country: 'bd'`), persistent client `external_id` (synchronized with visitor session analytics), Bangladeshi E.164 phone normalization, route-level tracking via `PageMonitor.jsx`, and deduplicated `Purchase` events (`eventID`) optimized for Meta Conversions API (CAPI) alignment and higher Event Match Quality (EMQ).
 
 - **User Portal**:
     - Registration and Login system.
     - View Order History and Profile.
-    - **Secure Order Tracking**: Phone-number based order lookup with mandatory Email OTP (One-Time Password) verification for guests and users.
+    - **Secure Order Tracking**: Phone-number based order lookup with mandatory Email OTP verification for guests and users. The code is generated and checked in the database, and orders are only returned after a correct code.
     - **Session Intelligence**: "Session Active" choice screen for already logged-in users to navigate between Shop, Profile, and Admin areas.
 - **Admin Panel (WordPress-like)**:
     - Secure Login for Admins.
@@ -49,8 +49,8 @@ We are building a robust, stylish ecommerce website dedicated to selling sunglas
     - **Real-Time Order Alerting Suite**: 
         - **Cash Register Audio Chime**: Web Audio API tone synthesis and audio playback (`/sounds/cha-ching.mp3`) producing an authentic "Cha-Ching!" sound and device vibration on new orders.
         - **Live Floating Admin Banner**: Supabase Realtime PostgreSQL subscription displaying animated order popups and unread counter badge.
-        - **ntfy.sh Mobile Push Alerts**: Zero-cost, zero-setup push alerts to Android & iOS with interactive `View Order` and `Call Customer` action buttons.
-        - **Telegram Bot**: Instant Markdown notifications with interactive inline keyboard buttons for immediate response.
+        - **ntfy.sh Mobile Push Alerts**: Zero-cost push alerts to Android & iOS with `View Order`, `Call` and `WhatsApp` buttons, sent by the database to a secret topic (shown to admins in the "Phone Alerts" popup).
+        - **Telegram Bot**: HTML order summaries with inline buttons, sent by the database to the team Telegram group "CZ Order Zone".
     - **Media & Content Manager (CMS)**: Manage global assets, customize Homepage Hero Banner (headline typography, gold accent highlight, subtext, background photography, and button design dropdown selectors for color/shape/size/icon) with Live Homepage Preview, edit Promotional Banner copy/imagery, customize Collections hero banner, configure category collection artwork, and customize the **Contact Us Page** (Heading, Subtitle, Showroom Address, Email Support, Hotline) with live interactive preview.
     - **Facebook Catalog Feed**: Automated XML feed (`api/catalog.js`) compliant with Meta Commerce Manager for dynamic product catalog syncing and Facebook/Instagram Shop integration.
     - **Category & Collection Control**: Manage dynamic store categories with active/deactivation state toggles (`Active` vs `Deactivated`) to temporarily hide categories without deleting, instant "Featured" toggling (★ / ☆), and live category status tab filters.
@@ -69,10 +69,12 @@ We are building a robust, stylish ecommerce website dedicated to selling sunglas
 
 ## 6. Chosen Tech Stack
 - **Frontend**: React (Vite), Lucide Icons, Tailwind CSS v4.
-- **Backend/Data**: **Supabase** (PostgreSQL, Realtime, Auth, Storage).
+- **Backend/Data**: **Supabase** (PostgreSQL, Realtime, Auth, Storage, RLS, database functions/RPCs, pg_net).
+- **Hosting**: Vercel (auto-deploy from GitHub `master`), domain choshmazone.com.
 - **Ad & Conversion Tracking**: Meta Pixel (fbevents.js) with Advanced Matching, persistent external ID, and deduplication eventID for Meta Conversions API (CAPI).
 - **Redundancy & Email**: Google Sheets Integration for order backups + Google Apps Script for transactional emails.
-- **Mobile Notification & Audio Alerts**: ntfy.sh push notification protocol, Web Audio API Cha-Ching synthesizer, and Telegram Bot API with inline keyboards.
+- **Mobile Notification & Audio Alerts**: ntfy.sh push notifications and Telegram Bot API with inline keyboards (both sent from the database), plus the Web Audio API Cha-Ching synthesizer in the admin panel.
+- **Security**: RLS lockdown of orders and profiles, server-side pricing, server-side OTP, and secrets kept in the database (`private_config`), never in `VITE_*` variables.
 
 
 

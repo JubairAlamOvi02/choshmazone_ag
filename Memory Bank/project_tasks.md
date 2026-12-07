@@ -724,3 +724,26 @@
 
 
 
+## Phase 70: Security Hardening (Order Data, Server-Side Pricing & Server-Side Alerts)
+- [x] **Order & Profile Data Lockdown (Task Id: 621)**:
+  - [x] Removed public SELECT on `orders`, `order_items` and `profiles`; customers read only their own orders; admins use `is_admin()` policies.
+  - [x] Added `get_recent_purchased_products` and `get_reviewer_names` RPCs for public pages.
+  - [x] Added `prevent_role_self_escalation` trigger; profile self-insert only as `customer`.
+- [x] **Real Track Order OTP (Task Id: 622)**:
+  - [x] `request_tracking_otp` / `verify_tracking_otp` with hashed codes in `tracking_otps` (10-minute expiry, 5 attempts, 60-second resend); email sent by the database through Apps Script `sendOTP`.
+- [x] **Server-Side Pricing (Task Id: 623)**:
+  - [x] `place_order` RPC recalculates prices, lens packages, delivery fee and total; atomic order + items insert.
+  - [x] `PRICE_CHANGED` handling in `Checkout.jsx` and `CheckoutModal.jsx` updates cart prices instead of saving.
+  - [x] Removed direct INSERT policies on `orders` / `order_items`.
+- [x] **Real Order Number on Success Page (Task Id: 624)**: `OrderSuccess.jsx` shows `#XXXXXXXX` from navigation state.
+- [x] **Server-Side Telegram & ntfy Alerts (Task Id: 625)**:
+  - [x] Secrets in `private_config` (RLS on, no policies); old Telegram token revoked; new secret ntfy topic.
+  - [x] Trigger `order_items_alerts` → `notify_new_order_telegram` + `notify_new_order_ntfy` (pg_net).
+  - [x] Telegram alerts to team group "CZ Order Zone".
+  - [x] Admin tests via `admin_telegram_test`, `admin_ntfy_test`, `admin_ntfy_topic`, `admin_http_result`.
+  - [x] Removed browser alert calls and `VITE_TELEGRAM_*` / `VITE_NTFY_TOPIC`; `.env` untracked from git.
+- [ ] **Next**:
+  - [ ] Move Google Sheets order logging to the database.
+  - [ ] Fix React hook issues in `Input.jsx` and `ProductCard.jsx`.
+  - [ ] Bundle splitting, shared checkout logic, tests, Meta CAPI, remove master-admin email override in `AuthContext.jsx`.
+

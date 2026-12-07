@@ -67,13 +67,15 @@ Images are the main bandwidth/storage killer (Supabase Free Plan allows **5 GB/m
 ### D. Zero-Cost Instant Order Alerts (ntfy.sh & Telegram Bot)
 Standard ecommerce setups pay $0.05+ per order for SMS (Twilio) or spend hundreds on Apple Developer and Firebase push notification services. We circumvent these costs completely:
 
-1.  **ntfy.sh Mobile Push Alerts (`src/lib/ntfyNotifier.js`)**:
+Both alerts are sent **by the database** (trigger `order_items_alerts` + pg_net), not by the customer's browser, so the bot token and the topic stay secret in `private_config`.
+
+1.  **ntfy.sh Mobile Push Alerts**:
     *   Store manager installs the free, open-source ntfy app (available on Google Play & iOS App Store).
-    *   Subscribes to your secret topic (`VITE_NTFY_TOPIC`).
-    *   **Result**: Instant high-priority push notifications with sound, vibration, and interactive action buttons (`View Order`, `Call Customer`) delivered within 1 second for **$0/month**.
-2.  **Telegram Bot API (`src/lib/telegramNotifier.js`)**:
-    *   Dispatches formatted Markdown order summaries with interactive inline keyboard buttons.
-    *   Allows immediate calling of the customer or one-tap opening of the admin order dashboard.
+    *   Subscribes to the secret topic shown in Admin → Orders → "Phone Alerts" (never put the topic in website code or `VITE_*` variables: anyone who knows it can read the alerts).
+    *   **Result**: Instant high-priority push notifications with sound, vibration, and action buttons (`View Order`, `Call`, `WhatsApp`) for **$0/month**.
+2.  **Telegram Bot API**:
+    *   Sends formatted HTML order summaries with inline keyboard buttons to the team group "CZ Order Zone" (add or remove team members in Telegram itself).
+    *   One-tap opening of the admin order dashboard or WhatsApp chat with the customer.
     *   **Cost**: **$0/month** (Telegram API is completely free and unlimited).
 3.  **In-App Audio Chime & Realtime Stream (`orderSoundNotifier.js`)**:
     *   Uses browser Web Audio API and Supabase Realtime WebSocket listeners.

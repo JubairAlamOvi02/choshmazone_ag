@@ -23,11 +23,13 @@ Choshmazone is a modern e-commerce platform built with a robust and scalable tec
 The project utilizes [Supabase](https://supabase.com/) as a Comprehensive Backend-as-a-Service (BaaS).
 *   **Database**: **PostgreSQL** - Relational database for storing Products, Orders, User Profiles, and Categories.
 *   **Authentication**: **Supabase Auth** - Secure, production-ready authentication (Email/Password).
-*   **Row Level Security (RLS)**: PostgreSQL policies ensuring that users can only access their own data and only admins can manage inventory.
+*   **Row Level Security (RLS)**: PostgreSQL policies ensuring that users can only access their own data and only admins can manage inventory. Visitors cannot read orders or profiles, and nobody can insert orders directly.
+*   **Database Functions (RPCs)**: `SECURITY DEFINER` functions for logic the browser must not control: `place_order` (server-side pricing), Track Order OTP, Recently Purchased, reviewer names, and order alerts.
+*   **pg_net**: outgoing HTTP from the database (Telegram, ntfy, Apps Script OTP email).
 *   **Storage**: **Supabase Storage** - Hosting and serving product images.
 
 ## 3. External Integrations
-*   **Real-Time Mobile Notifications**: **Telegram Bot API** - Instant sound push alerts delivered to the store owner's phone on new orders with full customer, item, and payment breakdown.
+*   **Real-Time Mobile Notifications**: **Telegram Bot API** (team group "CZ Order Zone") and **ntfy.sh** (secret topic) - instant sound alerts on new orders with full customer, item and payment breakdown. Sent by the database (trigger `order_items_alerts`); the bot token and topic are stored in `private_config`, not in the website code.
 *   **Order Management & Backup**: **Google Sheets API** - Orders are automatically synced to a Google Sheet via a custom **Google Apps Script** for business tracking.
 *   **Payments**: 
     *   **bKash**: Digital payment integration for mobile banking.
@@ -63,7 +65,7 @@ The application utilizes a **Mobile-First Responsive Strategy**:
     - **Resilience**: Comprehensive Error Boundaries and Auth timeout protection to prevent blank screens.
 - **Session Intelligence**: Dedicated "Session Active" choice screen for authenticated users to navigate efficiently between Shop, Profile, and Admin zones.
 - **Dynamic Graphics**: Recharts-based sales analytics with specialized mount-tracking to eliminate hydration warnings and ensure stable, fluid rendering across different screen sizes.
-- **Secure Order Tracking**: Multi-step verification flow using phone lookup and OTP authentication.
+- **Secure Order Tracking**: Phone lookup plus a 6-digit email OTP generated, hashed and verified in the database (`request_tracking_otp` / `verify_tracking_otp`); orders are only returned after a correct code.
 - **Email Gateway**: Leverages **Google Apps Script** as a cost-free transactional email service for OTP codes and order confirmations.
 - **Navigation UX**: Integrated `ScrollToTop` logic to maintain consistent viewport positioning on route changes.
 - **Advanced Social Proof**: Premium dark-mode review system with glassmorphic aesthetics, user-initial avatars, and verified purchase indicators.
@@ -104,7 +106,7 @@ The application utilizes a **Mobile-First Responsive Strategy**:
     - **Automated Event Hooks**: Route-level tracking on Page Views (`PageMonitor.jsx`), Product Views (`ProductDetails.jsx`), Cart Changes (`CartContext.jsx`), and Checkout/Purchase conversions (`Checkout.jsx`).
     - **Admin Analytics Dashboard (`/admin/web-logs`)**: 6 KPI cards, interactive step-by-step conversion funnel with drop-off analytics, Recharts Area Charts for traffic and sales trends, hardware breakdown (Mobile vs Desktop vs Tablet), high-demand cart items, and a searchable live activity log with JSON metadata inspection.
 - **Public Phone-Based Order Tracking & Verification**:
-    - **Frictionless Tracking (`/track-order`)**: Phone-number discovery system coupled with mock OTP SMS verification simulation, providing customers immediate access to fulfillment updates, item lists, and delivery addresses without account login.
+    - **Tracking without login (`/track-order`)**: Phone-number lookup protected by a real server-side email OTP (10-minute expiry, 5 attempts, 60-second resend). Replaced the earlier mock OTP, which exposed all orders to the browser.
     - **Visual Order Timeline**: Milestone stepper highlighting active order stage (Placed → Processing → Shipped → Delivered).
 - **Search Engine Branding & Metadata**:
     - **Google Search Favicons**: Configured dedicated high-resolution favicon links and manifest icons for optimal search engine display and home screen shortcuts.
@@ -128,11 +130,13 @@ The application utilizes a **Mobile-First Responsive Strategy**:
     - **Mobile Hardware Vibration (`vibratePhone`)**: Triggers multi-burst vibration on supported smartphones (`navigator.vibrate([200, 100, 200, 100, 400])`).
     - **Live Floating Order Banner (`AdminLayout.jsx`)**: Supabase Realtime channel subscription with animated banner, customer name, total amount, and volume mute toggle.
 - **ntfy.sh Mobile Push Notification Protocol**:
-    - **Zero-Cost Instant Push Service (`src/lib/ntfyNotifier.js`)**: Delivers real-time notifications to store owners via the free open-source ntfy mobile app on Android & iOS without requiring paid Apple Developer accounts or Firebase credentials.
-    - **Interactive Action Buttons**: Directly embeds `View Order` (opens admin order details) and `Call Customer` (`tel:` direct phone dialer) action buttons into the phone's notification shade.
+    - **Zero-Cost Instant Push Service**: Real-time notifications via the free open-source ntfy app on Android & iOS (on OnePlus/Android, enable "instant delivery" and unrestricted battery use for ntfy). Sent by the database (`notify_new_order_ntfy`) to a secret random topic in `private_config`.
+    - **Interactive Action Buttons**: `View Order`, `Call (last 5 digits)` and `WhatsApp` buttons in the notification.
+    - **Admin Setup Popup (`src/lib/ntfyNotifier.js`)**: "Phone Alerts" in Admin Orders loads the topic via `admin_ntfy_topic` (admins only) and sends a test via `admin_ntfy_test`.
 - **Telegram Bot API with Interactive Inline Keyboards**:
-    - **Instant Order Dispatch (`src/lib/telegramNotifier.js`)**: Dispatches detailed Markdown order summaries with customer info, payment method, and itemized lists to Telegram.
-    - **Inline Keyboard Markup (`inline_keyboard`)**: Interactive tap-to-act buttons for one-tap admin order review and instant customer phone calling.
+    - **Server-Side Order Dispatch (`notify_new_order_telegram`)**: HTML order summary (customer, items with 👓 lens/prescription line, delivery charge, total, bKash details) sent by the database to the team group "CZ Order Zone".
+    - **Inline Keyboard Markup (`inline_keyboard`)**: `View in Admin` and `WhatsApp Customer` buttons.
+    - **Admin Test (`src/lib/telegramNotifier.js`)**: calls `admin_telegram_test`, then reads Telegram's reply via `admin_http_result`.
 - **Dynamic Contact Page CMS & Media Manager Suite**:
     - **Database-Driven Contact Us (`src/pages/Contact.jsx`)**: Synchronously cached and dynamically fetched heading, subtitle, showroom title & multi-line address, email support, and hotline number from Supabase `site_settings`.
     - **Admin Live Preview Customizer (`src/pages/admin/MediaManager.jsx`)**: Section 6 in Media & Content Manager providing a live side-by-side preview panel that updates in real-time as the administrator types.
@@ -149,7 +153,7 @@ The application utilizes a **Mobile-First Responsive Strategy**:
     - **Inventory Protection Engine (`src/pages/Checkout.jsx`)**: Multi-tiered stock verification (Variant ID $\rightarrow$ Variant Color/Size $\rightarrow$ Base Product fallback) preventing false out-of-stock modal popups while blocking genuinely depleted inventory with informative badges.
 - **Fault-Tolerant Order Item Persistence & Automated Rollback**:
     - **Safe Dynamic Variant Decoupling (`src/lib/api/orders.js`)**: Dynamic product variants from `products.variants` (JSONB) are safely mapped into `order_items.variant_info` (JSONB) while setting legacy relational `variant_id` to `null`. This permanently eliminates PostgreSQL 22P02 / 23503 foreign key constraint crashes while preserving `selected_color`, `selected_size`, and `style`.
-    - **Automated Orphaned Order Rollback**: If line item insertion fails, the newly generated parent `orders` record is immediately purged (`supabase.from('orders').delete().eq('id', order.id)`), guaranteeing zero orphaned empty orders in the database.
+    - **Atomic Order Placement (`place_order` RPC)**: The order and all its items are saved in one database transaction, so an error leaves nothing behind. (Replaced the earlier browser-side rollback that deleted the parent order.) Prices, lens packages, delivery fee and total are recalculated in the database; a mismatch returns `price_changed` with the current prices instead of saving.
     - **Admin Empty State Polish (`src/pages/admin/Orders.jsx`)**: Distinct line item counter with amber warning highlight on 0 items and dedicated explanatory empty-state card in order details modals for interrupted checkouts.
 - **Meta Pixel Advanced Matching & Conversion Tracking Engine**:
     - **Dedicated Meta Tracking Library (`src/lib/metaPixel.js`)**: Engineered specifically for Meta Pixel ID `28809507428687294`.

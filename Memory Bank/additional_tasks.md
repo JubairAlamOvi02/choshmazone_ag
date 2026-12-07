@@ -521,3 +521,17 @@
 
 
 
+## Phase 51: Security Hardening & Server-Side Order Alerts
+- [x] **Customer Data Protection**:
+    - [x] Locked down `orders`, `order_items` and `profiles` with RLS; public pages use RPCs (`get_recent_purchased_products`, `get_reviewer_names`).
+    - [x] Real server-side email OTP for Track Order (replaces the mock OTP).
+    - [x] Role self-escalation blocked on `profiles`.
+- [x] **Trusted Prices**:
+    - [x] `place_order` database function recalculates every price and the total; stale carts are updated instead of saved.
+    - [x] Order Success page shows the real order number.
+- [x] **Order Alerts from the Database**:
+    - [x] Telegram alerts sent by the database to the team group "CZ Order Zone"; old bot token revoked.
+    - [x] ntfy phone alerts sent by the database to a new secret topic (iPhone and Android/OnePlus).
+    - [x] Bot token, chat ID and topic stored in `private_config`; removed from the website code and `.env`; `.env` no longer tracked in git.
+- [ ] **Next**: Google Sheets order logging from the database; React hook fixes in `Input.jsx` / `ProductCard.jsx`.
+

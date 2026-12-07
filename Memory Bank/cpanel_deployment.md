@@ -24,9 +24,7 @@ Your project uses **Supabase**, which is a special cloud platform that provides:
 2.  Ensure your **`.env`** file has the required production configuration:
     *   `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY`
     *   `VITE_GOOGLE_SCRIPT_URL`
-    *   `VITE_TELEGRAM_BOT_TOKEN` and `VITE_TELEGRAM_CHAT_ID`
-    *   `VITE_NTFY_TOPIC` (for phone push notifications)
-    *(Note: Vite embeds `VITE_*` environment variables during the build step).*
+    *(Note: Vite embeds `VITE_*` environment variables in the public website code during the build step, so never put secrets in them. The Telegram bot token, Telegram chat ID and ntfy topic live in the Supabase `private_config` table and are used by the database, not the website.)*
 3.  Open the Terminal (`Ctrl + ~`).
 4.  Run this command to create the production files:
     ```bash

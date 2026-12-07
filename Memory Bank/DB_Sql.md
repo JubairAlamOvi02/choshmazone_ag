@@ -174,3 +174,49 @@ CREATE TABLE public.web_events (
 -- Realtime Publication (enable live order alerts without polling):
 -- ALTER PUBLICATION supabase_realtime ADD TABLE public.orders;
 -- ALTER TABLE public.orders REPLICA IDENTITY FULL;
+-- =====================================================================
+-- Security hardening (December 2026)
+-- Source files in the project root: secure_orders_rls_part1_safe.sql, secure_orders_rls_part2_lockdown.sql,
+-- secure_profiles.sql, server_side_pricing_part1.sql, server_side_pricing_part2_lockdown.sql,
+-- telegram_server_alerts_part1.sql, telegram_server_alerts_part2_trigger.sql, ntfy_server_alerts.sql
+-- =====================================================================
+
+-- Secrets, readable only by database functions (RLS on, no policies)
+CREATE TABLE public.private_config (
+  key text PRIMARY KEY,   -- 'telegram_bot_token', 'telegram_chat_id', 'ntfy_topic', 'google_script_url'
+  value text NOT NULL
+);
+
+-- Track Order one-time codes (RLS on, no policies)
+CREATE TABLE public.tracking_otps (
+  phone text PRIMARY KEY,           -- 10 digits, e.g. 17XXXXXXXX
+  otp_hash text NOT NULL,           -- sha256 of the 6-digit code
+  attempts int NOT NULL DEFAULT 0,  -- max 5
+  expires_at timestamptz NOT NULL,  -- 10 minutes
+  created_at timestamptz NOT NULL DEFAULT now()
+);
+
+-- RLS policies (current)
+-- orders:       "Admins manage orders" (ALL, is_admin()); customers SELECT own (user_id = auth.uid()). No INSERT for customers/anon.
+-- order_items:  "Admins manage order items" (ALL, is_admin()); customers SELECT items of own orders. No INSERT for customers/anon.
+-- profiles:     "Users can view own profile" (SELECT), "Users can insert their own profile" (role must be 'customer'),
+--               "Admins manage profiles" (ALL, is_admin()). Trigger prevent_role_self_escalation blocks role changes by non-admins.
+
+-- Database functions (SECURITY DEFINER, search_path = public, pg_temp)
+-- is_admin()                                   -> profiles.role = 'admin' for auth.uid()
+-- place_order(p_order jsonb, p_items jsonb, p_expected_total numeric) returns jsonb
+--     Recalculates prices (variant price if variant_id matches, lens package from site_settings.lens_packages_settings),
+--     delivery (0 for 3+ items; Dhaka 70, Dhaka Sub-Urban 100, else 120) and total. Mismatch -> {error:'price_changed', items, total, delivery_charge}.
+--     Otherwise inserts orders + order_items in one transaction -> {order_id, total_amount, delivery_charge}.
+--     Errors: INVALID_CART, INVALID_QUANTITY, PRODUCT_UNAVAILABLE, LENS_UNAVAILABLE, INVALID_PAYMENT_METHOD.
+-- request_tracking_otp(p_phone) / verify_tracking_otp(p_phone, p_otp)   -> Track Order email OTP (via Apps Script sendOTP, pg_net)
+-- get_recent_purchased_products(p_limit)       -> product IDs only
+-- get_reviewer_names(p_ids uuid[])             -> reviewer display names
+-- tg_escape(text), tg_money(numeric)           -> Telegram HTML helpers
+-- send_telegram(p_text, p_buttons), notify_new_order_telegram(p_order_id)   -> not callable from the browser
+-- send_ntfy(p_payload), notify_new_order_ntfy(p_order_id)                   -> not callable from the browser
+-- admin_telegram_test(), admin_ntfy_test(), admin_ntfy_topic(), admin_http_result(p_request_id)   -> admins only
+
+-- Trigger: one alert per new order (Telegram group + ntfy), each in its own exception block
+-- CREATE TRIGGER order_items_alerts AFTER INSERT ON public.order_items
+--   REFERENCING NEW TABLE AS new_items FOR EACH STATEMENT EXECUTE FUNCTION public.trg_order_items_alerts();
