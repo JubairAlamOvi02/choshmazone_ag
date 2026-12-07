@@ -4,7 +4,7 @@ import { useToast } from '../context/ToastContext';
 import Navbar from '../components/Navbar';
 import Footer from '../components/Footer';
 import Button from '../components/Button';
-import { Smartphone, Mail, CheckCircle2, Clock, ChevronRight, Truck, ArrowLeft } from 'lucide-react';
+import { Smartphone, Mail, CheckCircle2, Clock, ChevronRight, Truck, ArrowLeft, Glasses } from 'lucide-react';
 import { getOrderStatusInfo } from '../lib/api/settings';
 
 const TrackOrder = () => {
@@ -238,10 +238,14 @@ const TrackOrder = () => {
                                                 {order.order_items?.map((item, idx) => (
                                                     <div key={idx} className="flex items-center gap-4 bg-gray-50/50 pr-5 rounded-2xl border border-border/50 group-hover:border-primary/20 transition-colors">
                                                         <div className="w-14 h-14 bg-white flex items-center justify-center p-2 rounded-2xl shadow-sm border border-border/50">
-                                                            <img src={item.products?.image_url || "/placeholder.jpg"} alt="" className="w-full h-full object-contain mix-blend-multiply" />
+                                                            {(item.products?.image_url || item.products?.images?.[0]) ? (
+                                                                <img src={item.products.image_url || item.products.images[0]} alt="" className="w-full h-full object-contain mix-blend-multiply" />
+                                                            ) : (
+                                                                <Glasses size={22} className="text-text-muted" />
+                                                            )}
                                                         </div>
                                                         <div>
-                                                            <p className="text-sm font-bold text-text-main line-clamp-1">{item.products?.name}</p>
+                                                            <p className="text-sm font-bold text-text-main line-clamp-1">{item.products?.name || 'Product no longer available'}</p>
                                                             <p className="text-[10px] text-text-muted uppercase font-bold tracking-tighter">Qty: {item.quantity}</p>
                                                         </div>
                                                     </div>

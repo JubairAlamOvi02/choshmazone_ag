@@ -26,10 +26,9 @@ export const reviewParams = {
 
             if (userIds.length > 0) {
                 // Fetch profiles for these users to get names
+                // RPC returns only id + full_name (profiles table is not publicly readable)
                 const { data: profiles } = await supabase
-                    .from('profiles')
-                    .select('id, full_name')
-                    .in('id', userIds);
+                    .rpc('get_reviewer_names', { p_ids: userIds });
 
                 if (profiles) {
                     const profileMap = profiles.reduce((acc, p) => {
