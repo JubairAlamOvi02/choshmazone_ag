@@ -3,96 +3,86 @@ import { supabase } from '../supabaseClient';
 import { cacheManager } from '../cache';
 
 export const orderParams = {
-    // Create a new order with its items
-    create: async (orderData, items) => {
-        // 1. Insert into 'orders' table.
-        // The ID is generated here because guests are not allowed to read orders back
-        // (no .select() after insert), which keeps customer data private.
-        const order = {
-            ...orderData,
-            id: crypto.randomUUID(),
-            created_at: new Date().toISOString()
-        };
-        const { error: orderError } = await supabase
-            .from('orders')
-            .insert([{ ...orderData, id: order.id }]);
-
-        if (orderError) throw orderError;
-
-        // 2. Insert items into 'order_items' table
-        const orderItems = items.map(item => {
-            // Check if item.id is a valid UUID to avoid database errors with legacy mock data (IDs like 1, 2, 3)
-            const isUUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(item.id);
-
-            let styleStr = item.style || '';
+    // Create a new order with its items.
+    // Prices, delivery fee and total are recalculated by the database (place_order RPC);
+    // the order and its items are saved together in one step.
+    // `expectedTotal` is the total the customer saw. If the database disagrees, nothing is
+    // saved and an error with code 'PRICE_CHANGED' is thrown, carrying the current prices.
+    create: async (orderData, items, expectedTotal) => {
+        const rpcItems = items.map(item => {
+            // Variant part of the description (e.g. "Black, Medium")
+            let styleBase = item.style || '';
             if (item.variant) {
                 const parts = [];
                 if (item.variant.color) parts.push(item.variant.color);
                 if (item.variant.size) parts.push(item.variant.size);
                 if (parts.length > 0) {
-                    styleStr = parts.join(', ');
+                    styleBase = parts.join(', ');
                 }
             }
 
+            // Prescription details. The lens NAME and price are added by the database.
+            let lensExtra = '';
             if (item.lensOption && item.lensOption.id !== 'frame_only') {
-                let lensDetail = `Lens: ${item.lensOption.name}`;
                 if (item.lensOption.isPrescription) {
                     if (item.lensOption.method === 'upload') {
                         const urlInfo = item.uploadedPrescriptionUrl ? ` [URL: ${item.uploadedPrescriptionUrl}]` : '';
-                        lensDetail += ` (Prescription Slip Attached${urlInfo})`;
+                        lensExtra += ` (Prescription Slip Attached${urlInfo})`;
                     } else if (item.lensOption.method === 'manual' && item.lensOption.manualPower) {
                         const p = item.lensOption.manualPower;
-                        lensDetail += ` [Rx: R(Sph:${p.odSph || '0'}, Cyl:${p.odCyl || '0'}, Ax:${p.odAxis || '-'}, Add:${p.odAdd || '-'}) L(Sph:${p.osSph || '0'}, Cyl:${p.osCyl || '0'}, Ax:${p.osAxis || '-'}, Add:${p.osAdd || '-'}) PD:${p.pd || '62'}]`;
+                        lensExtra += ` [Rx: R(Sph:${p.odSph || '0'}, Cyl:${p.odCyl || '0'}, Ax:${p.odAxis || '-'}, Add:${p.odAdd || '-'}) L(Sph:${p.osSph || '0'}, Cyl:${p.osCyl || '0'}, Ax:${p.osAxis || '-'}, Add:${p.osAdd || '-'}) PD:${p.pd || '62'}]`;
                     } else if (item.lensOption.method === 'whatsapp') {
-                        lensDetail += ' (WhatsApp Follow-up)';
+                        lensExtra += ' (WhatsApp Follow-up)';
                     }
                 }
                 if (item.lensOption.notes) {
-                    lensDetail += ` (Note: ${item.lensOption.notes})`;
+                    lensExtra += ` (Note: ${item.lensOption.notes})`;
                 }
-                styleStr = styleStr ? `${styleStr} | ${lensDetail}` : lensDetail;
             }
 
             const selectedColor = item.selected_color || item.variant?.color || item.color || null;
             const selectedSize = item.selected_size || item.variant?.size || item.size || null;
             const variantObj = item.variant || (selectedColor || selectedSize ? { color: selectedColor, size: selectedSize } : null);
 
-            // In Supabase, order_items.variant_id is a UUID column with a foreign key constraint to legacy product_variants.
-            // In ChoshmaZone, dynamic variants are stored inside products.variants (jsonb) where IDs are timestamps/custom strings.
-            // Passing a non-UUID or unlinked string crashes with PostgreSQL 22P02 (invalid input syntax for type uuid) or 23503.
-            // To ensure 100% order item insertion reliability, variant details are preserved in selected_color, selected_size, style, and variant_info.
             return {
-                order_id: order.id,
-                product_id: isUUID ? item.id : null,
+                cart_item_id: item.cartItemId || item.id,
+                product_id: item.id,
                 quantity: item.quantity,
                 unit_price: item.price,
-                style: styleStr || 'Default',
-                selected_color: selectedColor,
-                selected_size: selectedSize,
-                variant_id: null,
+                variant_id: item.variant?.id || item.variant_id || null,
+                lens_id: item.lensOption?.id || 'frame_only',
+                lens_extra: lensExtra,
+                style_base: styleBase,
+                color: selectedColor,
+                size: selectedSize,
                 variant_info: variantObj
             };
         });
 
-        const { error: itemsError } = await supabase
-            .from('order_items')
-            .insert(orderItems);
+        const { data, error } = await supabase.rpc('place_order', {
+            p_order: orderData,
+            p_items: rpcItems,
+            p_expected_total: expectedTotal
+        });
 
-        if (itemsError) {
-            console.error('Failed to insert order items:', itemsError);
-            // Roll back the created order to avoid leaving orphaned orders with 0 items
-            try {
-                await supabase.from('orders').delete().eq('id', order.id);
-            } catch (cleanupErr) {
-                console.error('Failed to clean up orphaned order:', cleanupErr);
-            }
-            throw itemsError;
+        if (error) throw error;
+
+        if (data?.error === 'price_changed') {
+            const err = new Error('PRICE_CHANGED');
+            err.code = 'PRICE_CHANGED';
+            err.details = data;
+            throw err;
         }
 
         // Invalidate recent purchased cache so fresh purchases show up
         cacheManager.invalidatePattern('recent_purchased_');
 
-        return order;
+        return {
+            ...orderData,
+            id: data.order_id,
+            total_amount: data.total_amount,
+            created_at: new Date().toISOString()
+        };
     },
 
     // Fetch recently purchased items (Public-safe: NO customer details whatsoever)

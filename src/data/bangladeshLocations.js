@@ -849,7 +849,10 @@ export const getThanas = (district) => {
     return bangladeshLocations[district] || [];
 };
 
-// Calculate delivery charge based on district (Dhaka inside: ৳70, Outside Dhaka & Sub-Urban: ৳120)
+// Calculate delivery charge based on district (Dhaka inside: ৳70, Dhaka Sub-Urban: ৳100, Outside Dhaka: ৳120)
+// Must match the delivery rules in the database function place_order (server_side_pricing_part1.sql).
 export const calculateDeliveryCharge = (district) => {
-    return district === "Dhaka" ? 70 : 120;
+    if (district === "Dhaka") return 70;
+    if (district === "Dhaka Sub-Urban") return 100;
+    return 120;
 };

@@ -22,7 +22,7 @@ import { normalizeBDPhone, isValidBDPhone } from '../lib/phoneValidation';
 export { normalizeBDPhone, isValidBDPhone };
 
 const Checkout = () => {
-    const { cartItems, cartTotal, clearCart, updateQuantity, resetQuantities, removeFromCart } = useCart();
+    const { cartItems, cartTotal, clearCart, updateQuantity, resetQuantities, removeFromCart, updateCartPrices } = useCart();
     const { user } = useAuth();
     const { showToast } = useToast();
     const navigate = useNavigate();
@@ -102,7 +102,9 @@ const Checkout = () => {
             }
         } else {
             setAvailableThanas([]);
-            setDeliveryCharge(0);
+            // No district chosen (only possible if the district field is set to optional):
+            // charge the outside-Dhaka fee, same as the database does.
+            setDeliveryCharge(isFreeDelivery ? 0 : calculateDeliveryCharge(''));
         }
     }, [formData.district, isFreeDelivery]);
 
@@ -408,7 +410,7 @@ const Checkout = () => {
                 };
             }));
 
-            const createdOrder = await orderParams.create(supabaseOrderData, preparedItems);
+            const createdOrder = await orderParams.create(supabaseOrderData, preparedItems, totalWithDelivery);
 
             const now = new Date();
             const orderDisplayId = createdOrder?.id ? createdOrder.id.slice(0, 8).toUpperCase() : `ORD-${Date.now()}`;
@@ -519,6 +521,12 @@ const Checkout = () => {
             clearCart();
             navigate('/order-success');
         } catch (error) {
+            if (error.code === 'PRICE_CHANGED') {
+                // Cart had out-of-date prices: update them and let the customer confirm the new total
+                updateCartPrices(error.details?.items);
+                showToast('Some prices have changed. Please review your updated total and place the order again.', 'warning');
+                return;
+            }
             console.error('Error placing order:', error);
             showToast('There was an issue processing your order: ' + error.message, 'error');
         } finally {

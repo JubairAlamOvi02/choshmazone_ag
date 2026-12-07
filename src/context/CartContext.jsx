@@ -166,6 +166,16 @@ export const CartProvider = ({ children }) => {
         });
     }, []);
 
+    // Apply current prices returned by the database (place_order 'price_changed')
+    const updateCartPrices = useCallback((updates = []) => {
+        if (!Array.isArray(updates) || updates.length === 0) return;
+        const priceById = new Map(updates.map(u => [String(u.cart_item_id), Number(u.unit_price)]));
+        setCartItems(prevItems => prevItems.map(item => {
+            const newPrice = priceById.get(String(item.cartItemId || item.id));
+            return newPrice !== undefined && !Number.isNaN(newPrice) ? { ...item, price: newPrice } : item;
+        }));
+    }, []);
+
     const resetQuantities = useCallback(() => {
         setCartItems(prevItems => prevItems.map(item => ({ ...item, quantity: 1 })));
     }, []);
@@ -201,8 +211,9 @@ export const CartProvider = ({ children }) => {
         cartCount,
         cartTotal,
         clearCart,
-        resetQuantities
-    }), [cartItems, isCartOpen, isCheckoutModalOpen, addToCart, removeFromCart, updateQuantity, toggleCart, openCheckoutModal, closeCheckoutModal, cartCount, cartTotal, clearCart, resetQuantities]);
+        resetQuantities,
+        updateCartPrices
+    }), [cartItems, isCartOpen, isCheckoutModalOpen, addToCart, removeFromCart, updateQuantity, toggleCart, openCheckoutModal, closeCheckoutModal, cartCount, cartTotal, clearCart, resetQuantities, updateCartPrices]);
 
     return (
         <CartContext.Provider value={contextValue}>

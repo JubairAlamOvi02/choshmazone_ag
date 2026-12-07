@@ -44,8 +44,9 @@ const CheckoutModal = () => {
         cartItems, 
         cartTotal, 
         updateQuantity, 
-        removeFromCart, 
-        clearCart 
+        removeFromCart,
+        clearCart,
+        updateCartPrices
     } = useCart();
     const { user } = useAuth();
     const { showToast } = useToast();
@@ -375,7 +376,7 @@ const CheckoutModal = () => {
             }));
 
             // Insert into Supabase Orders table
-            const createdOrder = await orderParams.create(supabaseOrderData, preparedItems);
+            const createdOrder = await orderParams.create(supabaseOrderData, preparedItems, finalTotal);
 
             const now = new Date();
             const orderDisplayId = createdOrder?.id ? createdOrder.id.slice(0, 8).toUpperCase() : `ORD-${Date.now()}`;
@@ -491,6 +492,12 @@ const CheckoutModal = () => {
             showToast('আপনার অর্ডার সফলভাবে গ্রহণ করা হয়েছে!', 'success');
             navigate('/order-success');
         } catch (error) {
+            if (error.code === 'PRICE_CHANGED') {
+                // Cart had out-of-date prices: update them and let the customer confirm the new total
+                updateCartPrices(error.details?.items);
+                showToast('কিছু পণ্যের দাম পরিবর্তন হয়েছে। নতুন মোট দেখে আবার অর্ডার নিশ্চিত করুন।', 'warning');
+                return;
+            }
             console.error('Checkout error:', error);
             showToast('অর্ডার প্রসেস করতে সমস্যা হয়েছে: ' + (error.message || 'আবার চেষ্টা করুন'), 'error');
         } finally {
