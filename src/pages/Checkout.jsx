@@ -11,7 +11,6 @@ import { useToast } from '../context/ToastContext';
 import { orderParams } from '../lib/api/orders';
 import { supabase } from '../lib/supabaseClient';
 import { getDistricts, getThanas, calculateDeliveryCharge } from '../data/bangladeshLocations';
-import { sendTelegramOrderNotification } from '../lib/telegramNotifier';
 import { sendNtfyOrderNotification } from '../lib/ntfyNotifier';
 import { settingsParams, DEFAULT_CHECKOUT_FIELD_SETTINGS } from '../lib/api/settings';
 import { trackEvent } from '../lib/tracker';
@@ -434,32 +433,8 @@ const Checkout = () => {
                 totalAmount: totalWithDelivery.toFixed(2)
             };
 
-            // Send real-time order alert to your Telegram Bot (Phone notification)
-            sendTelegramOrderNotification({
-                orderId: orderDisplayId,
-                customerName: formData.name.trim() || 'Valued Customer',
-                phone: cleanPhone || formData.phone,
-                email: formData.email,
-                address: formData.address,
-                district: formData.district,
-                thana: formData.thana,
-                notes: formData.notes || '',
-                paymentMethod: formData.paymentMethod,
-                bkashNumber: formData.bkashNumber,
-                bkashTrxId: formData.bkashTrxId,
-                items: preparedItems.map(item => ({
-                    title: item.title,
-                    quantity: item.quantity,
-                    price: item.price,
-                    style: item.style || (item.variant ? [item.variant.color, item.variant.size].filter(Boolean).join(', ') : ''),
-                    lensOption: item.lensOption,
-                    uploadedPrescriptionUrl: item.uploadedPrescriptionUrl
-                })),
-                deliveryCharge: deliveryCharge,
-                totalAmount: totalWithDelivery,
-                orderDate: now.toLocaleDateString(),
-                orderTime: now.toLocaleTimeString()
-            }).catch(err => console.error("Telegram notification failed:", err));
+            // The Telegram alert is sent by the database when the order is saved
+            // (trigger on order_items, see telegram_server_alerts_part2_trigger.sql).
 
             // Send real-time phone push notification via ntfy (Works on iOS & Android lock screen)
             sendNtfyOrderNotification({

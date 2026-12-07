@@ -26,7 +26,6 @@ import { useToast } from '../../context/ToastContext';
 import { orderParams } from '../../lib/api/orders';
 import { supabase } from '../../lib/supabaseClient';
 import { getDistricts, getThanas } from '../../data/bangladeshLocations';
-import { sendTelegramOrderNotification } from '../../lib/telegramNotifier';
 import { sendNtfyOrderNotification } from '../../lib/ntfyNotifier';
 import { trackEvent } from '../../lib/tracker';
 import { trackMetaPurchase } from '../../lib/metaPixel';
@@ -404,30 +403,8 @@ const CheckoutModal = () => {
                 totalAmount: finalTotal.toFixed(2)
             };
 
-            // 1. Real-time Telegram notification
-            sendTelegramOrderNotification({
-                orderId: orderDisplayId,
-                customerName: formData.name.trim() || 'Valued Customer',
-                phone: cleanPhone || formData.phone,
-                email: formData.email,
-                address: formData.address,
-                district: formData.district,
-                thana: formData.thana,
-                notes: formData.notes || '',
-                paymentMethod: 'cod',
-                items: preparedItems.map(item => ({
-                    title: item.title || item.name,
-                    quantity: item.quantity,
-                    price: item.price,
-                    style: item.style || (item.variant ? [item.variant.color, item.variant.size].filter(Boolean).join(', ') : ''),
-                    lensOption: item.lensOption,
-                    uploadedPrescriptionUrl: item.uploadedPrescriptionUrl
-                })),
-                deliveryCharge: effectiveDeliveryCharge,
-                totalAmount: finalTotal,
-                orderDate: now.toLocaleDateString(),
-                orderTime: now.toLocaleTimeString()
-            }).catch(err => console.error("Telegram alert failed:", err));
+            // 1. The Telegram alert is sent by the database when the order is saved
+            //    (trigger on order_items, see telegram_server_alerts_part2_trigger.sql).
 
             // 2. Real-time ntfy notification
             sendNtfyOrderNotification({
