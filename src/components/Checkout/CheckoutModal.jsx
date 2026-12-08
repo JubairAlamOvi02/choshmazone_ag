@@ -376,44 +376,11 @@ const CheckoutModal = () => {
             // Insert into Supabase Orders table
             const createdOrder = await orderParams.create(supabaseOrderData, preparedItems, finalTotal);
 
-            const now = new Date();
             const orderDisplayId = createdOrder?.id ? createdOrder.id.slice(0, 8).toUpperCase() : `ORD-${Date.now()}`;
 
-            const legacyOrderData = {
-                orderId: orderDisplayId,
-                orderDate: now.toLocaleDateString(),
-                orderTime: now.toLocaleTimeString(),
-                name: formData.name,
-                email: formData.email,
-                phone: cleanPhone || formData.phone,
-                address: formData.address,
-                district: formData.district,
-                thana: formData.thana,
-                notes: formData.notes,
-                paymentMethod: 'cod',
-                items: preparedItems.map(item => ({
-                    title: item.title || item.name,
-                    quantity: item.quantity,
-                    price: item.price,
-                    style: item.style || (item.variant ? [item.variant.color, item.variant.size].filter(Boolean).join(', ') : ''),
-                    lens: item.lensOption ? item.lensOption.name : 'Frame Only'
-                })),
-                deliveryCharge: effectiveDeliveryCharge.toFixed(2),
-                totalAmount: finalTotal.toFixed(2)
-            };
-
-            // 1-2. Telegram and ntfy phone alerts are sent by the database when the order is saved
-            //      (trigger on order_items, see ntfy_server_alerts.sql).
-
-            // 3. Google Sheets synchronization
-            if (import.meta.env.VITE_GOOGLE_SCRIPT_URL) {
-                fetch(import.meta.env.VITE_GOOGLE_SCRIPT_URL, {
-                    method: 'POST',
-                    mode: 'no-cors',
-                    headers: { 'Content-Type': 'text/plain' },
-                    body: JSON.stringify(legacyOrderData)
-                }).catch(err => console.error("Google Sheets sync failed:", err));
-            }
+            // 1-3. Telegram and ntfy alerts, the Google Sheets order log and the confirmation email
+            //      are sent by the database when the order is saved (trigger on order_items,
+            //      see sheets_server_log_part2_trigger.sql).
 
             // 4. Meta Pixel Purchase Event
             trackMetaPurchase({

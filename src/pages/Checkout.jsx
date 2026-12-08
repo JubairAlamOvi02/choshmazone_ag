@@ -410,39 +410,11 @@ const Checkout = () => {
 
             const createdOrder = await orderParams.create(supabaseOrderData, preparedItems, totalWithDelivery);
 
-            const now = new Date();
             const orderDisplayId = createdOrder?.id ? createdOrder.id.slice(0, 8).toUpperCase() : `ORD-${Date.now()}`;
 
-            const legacyOrderData = {
-                orderId: orderDisplayId,
-                orderDate: now.toLocaleDateString(),
-                orderTime: now.toLocaleTimeString(),
-                ...formData,
-                phone: cleanPhone || formData.phone,
-                firstName: fName,
-                lastName: lName,
-                items: preparedItems.map(item => ({
-                    title: item.title,
-                    quantity: item.quantity,
-                    price: item.price,
-                    style: item.style || (item.variant ? [item.variant.color, item.variant.size].filter(Boolean).join(', ') : ''),
-                    lens: item.lensOption ? item.lensOption.name : 'Frame Only'
-                })),
-                deliveryCharge: deliveryCharge.toFixed(2),
-                totalAmount: totalWithDelivery.toFixed(2)
-            };
-
-            // Telegram and ntfy phone alerts are sent by the database when the order is saved
-            // (trigger on order_items, see ntfy_server_alerts.sql).
-
-            fetch(import.meta.env.VITE_GOOGLE_SCRIPT_URL, {
-                method: 'POST',
-                mode: 'no-cors',
-                headers: {
-                    'Content-Type': 'text/plain',
-                },
-                body: JSON.stringify(legacyOrderData)
-            }).catch(err => console.error("Google Sheets Sync Failed:", err));
+            // Telegram and ntfy alerts, the Google Sheets order log and the confirmation email
+            // are sent by the database when the order is saved (trigger on order_items,
+            // see sheets_server_log_part2_trigger.sql).
 
             // Track Purchase event with Meta Pixel (Enhanced with External ID, Browser ID & Advanced Matching)
             trackMetaPurchase({

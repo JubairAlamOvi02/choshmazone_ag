@@ -1,6 +1,15 @@
 function doPost(e) {
-    var sheet = SpreadsheetApp.openById("1uUSgEOtTmEwsEzWMtNsshrQKkAXEZpY8fjbFARAjqX0").getSheets()[0];
     var data = JSON.parse(e.postData.contents);
+
+    // Only the Supabase database knows this key (private_config.google_script_secret).
+    // Set it in Apps Script: Project Settings > Script Properties > CZ_SECRET.
+    // Requests without the right key are ignored (no sheet row, no email).
+    var expectedSecret = PropertiesService.getScriptProperties().getProperty("CZ_SECRET");
+    if (!expectedSecret || data.secret !== expectedSecret) {
+        return ContentService.createTextOutput(JSON.stringify({ "result": "error", "message": "unauthorized" })).setMimeType(ContentService.MimeType.JSON);
+    }
+
+    var sheet = SpreadsheetApp.openById("1uUSgEOtTmEwsEzWMtNsshrQKkAXEZpY8fjbFARAjqX0").getSheets()[0];
 
     // Handle OTP Sending
     if (data.action === "sendOTP") {
@@ -102,8 +111,8 @@ function handleOrderLogging(sheet, data) {
         data.totalAmount
     ]);
 
-    // Send Order Confirmation Email
-    try {
+    // Send Order Confirmation Email (email is optional at checkout)
+    if (data.email) try {
         var subject = "Order Confirmation #" + (data.orderId || "N/A") + " - Choshma Zone";
         var htmlBody = `
             <div style="font-family: Arial, sans-serif; max-width: 600px; margin: auto; border: 1px solid #eee; padding: 20px; border-radius: 10px;">
