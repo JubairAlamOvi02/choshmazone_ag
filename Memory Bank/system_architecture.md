@@ -72,7 +72,7 @@
         - Optional Email field with helper copy for digital invoicing.
         - Dynamic Steadfast logistics tiers: ৳70 (Dhaka inside), ৳100 (Dhaka Sub-Urban: Gazipur, Narayanganj, Savar, Keraniganj), ৳120 (Outside Dhaka), or ৳0 (Free Delivery on 3+ items).
         - Orders are placed through the `place_order` RPC, which recalculates every price, lens package, delivery fee and the total in the database. If the customer's total does not match, nothing is saved and the cart is updated to the current prices (`PRICE_CHANGED` → `updateCartPrices`).
-        - After saving: Telegram and ntfy alerts (database trigger), Google Sheets sync (still from the browser), Meta Pixel `Purchase` tracking. The success page shows the real order number (first 8 characters of the order ID).
+        - After saving: Telegram and ntfy alerts (database trigger), Google Sheets order log + confirmation email (same database trigger), Meta Pixel `Purchase` tracking. The success page shows the real order number (first 8 characters of the order ID).
     *   `Modular Phone Validation Utility`: Dedicated library (`src/lib/phoneValidation.js`) centralizing Bangladesh 11-digit mobile validation (`normalizeBDPhone`, `isValidBDPhone`), preventing duplicate definitions across checkout entry points and ensuring optimal Vite chunk splitting.
 
     *   `Facebook Catalog RSS/Atom XML Feed`: Serverless XML feed generator (`api/catalog.js`) compliant with Meta Commerce Manager specifications, featuring strict XML character entity escaping and sanitized URLs.
@@ -103,7 +103,7 @@
 *   **`private_config` table**: secrets (Telegram bot token, Telegram chat ID, ntfy topic, Apps Script URL). RLS on with no policies, so only database functions can read it.
 
 ### Server-Side Order Alerts
-*   Trigger `order_items_alerts` (AFTER INSERT on `order_items`, once per statement) calls `notify_new_order_telegram` and `notify_new_order_ntfy` for each new order. Each alert runs in its own exception block, so a failed alert never cancels the order or the other alert.
+*   Trigger `order_items_alerts` (AFTER INSERT on `order_items`, once per statement) calls `notify_new_order_telegram`, `notify_new_order_ntfy` and `notify_new_order_sheets` for each new order. Each alert runs in its own exception block, so a failed alert never cancels the order or the other alert.
 *   Telegram goes to the team group "CZ Order Zone"; ntfy goes to a secret random topic. Neither the bot token nor the topic is in the website code.
 *   If Telegram upgrades the group (its ID changes), fetch the new ID with `net.http_get(.../getUpdates)` and update `private_config.telegram_chat_id`.
 
@@ -209,7 +209,7 @@
 
 #### 10. `private_config`
 *Secrets readable only by database functions (RLS on, no policies).*
-*   `key` (Text, Primary Key) - `telegram_bot_token`, `telegram_chat_id`, `ntfy_topic`, `google_script_url`
+*   `key` (Text, Primary Key) - `telegram_bot_token`, `telegram_chat_id`, `ntfy_topic`, `google_script_url`, `google_script_secret`
 *   `value` (Text)
 
 #### 11. `tracking_otps`
@@ -291,7 +291,7 @@ Given the constraints of traditional cPanel hosting (MySQL-centric) versus our m
 *   **Protocol**: `POST` requests with `mode: 'no-cors'`.
 *   **Rationale**: Browser CORS policies strictly block cross-origin requests to Google Scripts unless the script is deployed as a Web App with access set to "Anyone" and the client uses opaque (`no-cors`) requests. This allows data submission (fire-and-forget) without requiring complex backend proxies.
 
-*   **Current use**: Google Sheets order logging is still sent from the browser to `VITE_GOOGLE_SCRIPT_URL` (planned to move to the database like the alerts). The Track Order OTP email is sent by the database (`request_tracking_otp` → Apps Script `sendOTP`, URL in `private_config.google_script_url`).
+*   **Current use (December 2026)**: only the database calls the Apps Script ("CZ Database" project, deployment "Secured with CZ_SECRET"), through `send_apps_script`, which adds `private_config.google_script_secret`. The script rejects requests without it (Script Property `CZ_SECRET`). Uses: order log row + confirmation email (`notify_new_order_sheets`, from the `order_items_alerts` trigger) and the Track Order code email (`request_tracking_otp`). The old public deployments were archived and `VITE_GOOGLE_SCRIPT_URL` removed. Reference copy of the script: `GoogleAppsScript_Reference.js`.
 
 ### Mobile Notification Strategy: Telegram Bot API + ntfy (server-side)
 *   **Protocol**: the database sends HTTPS `POST` via pg_net to `https://api.telegram.org/bot<TOKEN>/sendMessage` (HTML) and to `https://ntfy.sh` (JSON, secret topic), from the `order_items_alerts` trigger.
@@ -300,7 +300,7 @@ Given the constraints of traditional cPanel hosting (MySQL-centric) versus our m
 
 ### Hosting & Environment Variables (current)
 *   Frontend on **Vercel**, auto-deployed from GitHub `master` (domain choshmazone.com).
-*   Vercel Environment Variables (Production): `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY`, `VITE_GOOGLE_SCRIPT_URL`.
+*   Vercel Environment Variables (Production): `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY` (the only two the website needs).
 *   `.env` is git-ignored (`.gitignore`); it was removed from git tracking in December 2026. Never put secrets in `VITE_*` variables: Vite embeds them in the public website code.
 
 ### Meta Ad Tracking Strategy: Meta Pixel & Conversions API (CAPI) Preparation

@@ -617,5 +617,6 @@
   - Single trigger `order_items_alerts` sends both alerts; each alert is isolated so a failure never cancels the order.
   - Removed `VITE_TELEGRAM_BOT_TOKEN`, `VITE_TELEGRAM_CHAT_ID` and `VITE_NTFY_TOPIC`; stopped tracking `.env` in git (`.gitignore`). Vercel holds `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY`, `VITE_GOOGLE_SCRIPT_URL`.
   - Verified: anon cannot read orders/profiles, insert orders, or call alert functions; 12 `place_order` pricing tests passed; live bundle contains no bot token, no Telegram API call and no old ntfy topic.
-  - Next: move Google Sheets order logging to the database; fix React hook warnings in `Input.jsx` and `ProductCard.jsx`; later bundle splitting (535 kB main chunk), shared checkout logic, tests, Meta CAPI, and removing the hardcoded master-admin email override in `AuthContext.jsx`.
+  - Google Sheets order log moved to the database (`sheets_server_log_part1.sql`, `sheets_server_log_part2_trigger.sql`): `send_apps_script` adds a secret key (`private_config.google_script_secret`, Apps Script property `CZ_SECRET`); new deployment "Secured with CZ_SECRET"; old public deployments archived; `VITE_GOOGLE_SCRIPT_URL` removed. Fixes "undefined undefined" names from the quick checkout, keeps the phone leading 0, Dhaka-time dates, no confirmation email attempt without an email.
+  - Next: fix React hook warnings in `Input.jsx` and `ProductCard.jsx`; later bundle splitting (535 kB main chunk), shared checkout logic, tests, Meta CAPI, and removing the hardcoded master-admin email override in `AuthContext.jsx`.
 

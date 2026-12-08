@@ -183,7 +183,7 @@ CREATE TABLE public.web_events (
 
 -- Secrets, readable only by database functions (RLS on, no policies)
 CREATE TABLE public.private_config (
-  key text PRIMARY KEY,   -- 'telegram_bot_token', 'telegram_chat_id', 'ntfy_topic', 'google_script_url'
+  key text PRIMARY KEY,   -- 'telegram_bot_token', 'telegram_chat_id', 'ntfy_topic', 'google_script_url', 'google_script_secret'
   value text NOT NULL
 );
 
@@ -220,3 +220,6 @@ CREATE TABLE public.tracking_otps (
 -- Trigger: one alert per new order (Telegram group + ntfy), each in its own exception block
 -- CREATE TRIGGER order_items_alerts AFTER INSERT ON public.order_items
 --   REFERENCING NEW TABLE AS new_items FOR EACH STATEMENT EXECUTE FUNCTION public.trg_order_items_alerts();
+-- send_apps_script(p_payload jsonb)             -> POST to private_config.google_script_url with 'secret' = google_script_secret (not callable from the browser)
+-- notify_new_order_sheets(p_order_id uuid)      -> Google Sheets order row + confirmation email via the Apps Script (not callable from the browser)
+-- trg_order_items_alerts() now runs: notify_new_order_telegram, notify_new_order_ntfy, notify_new_order_sheets

@@ -743,7 +743,7 @@
   - [x] Admin tests via `admin_telegram_test`, `admin_ntfy_test`, `admin_ntfy_topic`, `admin_http_result`.
   - [x] Removed browser alert calls and `VITE_TELEGRAM_*` / `VITE_NTFY_TOPIC`; `.env` untracked from git.
 - [ ] **Next**:
-  - [ ] Move Google Sheets order logging to the database.
+  - [x] Move Google Sheets order logging to the database (secret-key protected Apps Script, old deployments archived).
   - [ ] Fix React hook issues in `Input.jsx` and `ProductCard.jsx`.
   - [ ] Bundle splitting, shared checkout logic, tests, Meta CAPI, remove master-admin email override in `AuthContext.jsx`.
 

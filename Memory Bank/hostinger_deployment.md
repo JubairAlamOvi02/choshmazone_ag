@@ -7,7 +7,7 @@ Hostinger is a great choice for hosting your React application. It uses a custom
 Before uploading anything, you need to create the production version of your site.
 
 1.  **Open Terminal** in VS Code.
-2.  Ensure your local **`.env`** contains production credentials (`VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY`, `VITE_GOOGLE_SCRIPT_URL`). Vite bakes these into the public bundle during build, so never add secrets here; Telegram/ntfy settings live in Supabase `private_config`.
+2.  Ensure your local **`.env`** contains production credentials (`VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY`). Vite bakes these into the public bundle during build, so never add secrets here; Telegram/ntfy settings live in Supabase `private_config`.
 3.  Run the build command:
     ```bash
     npm run build

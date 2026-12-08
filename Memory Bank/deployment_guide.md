@@ -28,8 +28,7 @@ You have two main choices for hosting the frontend (the visible website).
 3.  **Import Project**: Select your GitHub repository.
 4.  **Environment Variables**:
     *   Add `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY`
-    *   Add `VITE_GOOGLE_SCRIPT_URL`
-    *   *(Telegram and ntfy alerts are sent by the database; their token/topic are in Supabase `private_config`, not in Vercel. `.env` is git-ignored, so Vercel must hold these 3 variables itself.)*
+    *   *(Telegram and ntfy alerts are sent by the database; their token/topic, and the Apps Script link + key, are in Supabase `private_config`, not in Vercel. `.env` is git-ignored, so Vercel must hold these 2 variables itself.)*
 5.  **Deploy**: Click "Deploy". It will build and go live in minutes.
 6.  **Custom Domain**: Go to Settings > Domains and add `www.choshmazone.com`. Follow the DNS instructions to point your domain.
 
@@ -81,7 +80,7 @@ If you use cPanel, your domain is likely already connected.
 ## 4. Verification Checklist
 
 - [ ] **Supabase URL**: Is the "Site URL" updated in Supabase Dashboard?
-- [ ] **Environment Variables**: Are `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY` and `VITE_GOOGLE_SCRIPT_URL` configured? (Admin → Orders → "Telegram" and "Phone Alerts" tests confirm the database alerts.)
+- [ ] **Environment Variables**: Are `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY` configured? (Admin → Orders → "Telegram" and "Phone Alerts" tests confirm the database alerts.)
 - [ ] **Routing**: Does refreshing a page like `/shop` or `/login` work without a 404 error? (If not, check `.htaccess` or Vercel "Rewrites" config).
 - [ ] **SSL**: Is the site loading with `https://`?
 
