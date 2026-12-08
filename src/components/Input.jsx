@@ -1,7 +1,9 @@
 import React from 'react';
 
 const Input = ({ label, error, className = '', id, ...props }) => {
-    const inputId = id || React.useId();
+    // Hooks must run on every render, so the generated id is always created and only used when no id is passed
+    const generatedId = React.useId();
+    const inputId = id || generatedId;
 
     return (
         <div className={`flex flex-col gap-1.5 w-full ${className}`}>

@@ -1,17 +1,18 @@
 import React from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link } from 'react-router-dom';
 import { ShoppingBag, Heart } from 'lucide-react';
 import { useCart } from '../context/CartContext';
 import { useWishlist } from '../context/WishlistContext';
 import OptimizedImage from './ui/OptimizedImage';
 
 const ProductCard = ({ product }) => {
+    // Hooks must run on every render, before any early return
+    const { addToCart, openCheckoutModal } = useCart();
+    const { isInWishlist, toggleWishlist } = useWishlist();
+
     if (!product || !product.id) return null;
     const { id, title, price, image, images } = product;
     const hoverImage = Array.isArray(images) && images.length > 1 && images[1] && typeof images[1] === 'string' && images[1].trim() !== '' && images[1] !== image ? images[1] : null;
-    const navigate = useNavigate();
-    const { addToCart, openCheckoutModal } = useCart();
-    const { isInWishlist, toggleWishlist } = useWishlist();
     const isWishlisted = isInWishlist(id);
 
     const handleAddToCart = (e) => {
