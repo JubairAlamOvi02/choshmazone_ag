@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
 import Button from './Button';
-import promoBannerFallback from '../assets/promo_banner.jpg';
+import promoBannerFallback from '../assets/promo_banner.webp';
 import { settingsParams } from '../lib/api/settings';
 
 const PromotionalBanner = () => {

@@ -1,10 +1,10 @@
 import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
-import product1 from '../assets/product_1.png';
-import product2 from '../assets/product_2.png';
-import product3 from '../assets/product_3.png';
-import product4 from '../assets/product_4.png';
-import heroBanner from '../assets/hero_banner.png';
+import product1 from '../assets/product_1.webp';
+import product2 from '../assets/product_2.webp';
+import product3 from '../assets/product_3.webp';
+import product4 from '../assets/product_4.webp';
+import heroBanner from '../assets/hero_banner.webp';
 import { categoryParams } from '../lib/api/categories';
 import { settingsParams } from '../lib/api/settings';
 

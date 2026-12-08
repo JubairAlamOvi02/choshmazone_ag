@@ -534,5 +534,5 @@
     - [x] ntfy phone alerts sent by the database to a new secret topic (iPhone and Android/OnePlus).
     - [x] Bot token, chat ID and topic stored in `private_config`; removed from the website code and `.env`; `.env` no longer tracked in git.
 - [x] **Google Sheets order log from the database**: secret key check in the Apps Script, new deployment, old links archived; real customer names (no more "undefined undefined"), Dhaka-time dates, phone keeps leading 0.
-- [ ] **Next**: React hook fixes in `Input.jsx` / `ProductCard.jsx`.
+- [x] **React hook order fixes** in `Input.jsx` / `ProductCard.jsx`.
 

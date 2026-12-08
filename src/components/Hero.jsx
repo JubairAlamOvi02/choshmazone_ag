@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
 import { ArrowRight, Sparkles, ShoppingBag } from 'lucide-react';
-import heroBannerFallback from '../assets/hero_banner.png';
+import heroBannerFallback from '../assets/hero_banner.webp';
 import { settingsParams } from '../lib/api/settings';
 
 export const HERO_BUTTON_STYLES = {

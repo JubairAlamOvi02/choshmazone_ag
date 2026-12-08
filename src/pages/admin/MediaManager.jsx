@@ -11,11 +11,11 @@ import {
     Eye, Layers, Palette, ArrowRight, Mail, Phone, MapPin, Headphones, ExternalLink
 } from 'lucide-react';
 import { useToast } from '../../context/ToastContext';
-import heroBannerFallback from '../../assets/hero_banner.png';
-import promoBannerFallback from '../../assets/promo_banner.jpg';
-import menFallback from '../../assets/product_1.png';
-import womenFallback from '../../assets/product_3.png';
-import unisexFallback from '../../assets/product_4.png';
+import heroBannerFallback from '../../assets/hero_banner.webp';
+import promoBannerFallback from '../../assets/promo_banner.webp';
+import menFallback from '../../assets/product_1.webp';
+import womenFallback from '../../assets/product_3.webp';
+import unisexFallback from '../../assets/product_4.webp';
 
 const AdminMedia = () => {
     const navigate = useNavigate();

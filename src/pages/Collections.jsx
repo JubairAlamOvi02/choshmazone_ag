@@ -6,7 +6,7 @@ import FeaturedCollections, { getCategoryFallbackImage } from '../components/Fea
 import { categoryParams } from '../lib/api/categories';
 import { settingsParams } from '../lib/api/settings';
 import { ArrowRight, Sparkles, Layers, Grid } from 'lucide-react';
-import heroBannerFallback from '../assets/hero_banner.png';
+import heroBannerFallback from '../assets/hero_banner.webp';
 
 const Collections = () => {
     const navigate = useNavigate();

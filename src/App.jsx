@@ -1,13 +1,12 @@
-import React, { Suspense, lazy } from 'react';
+import React, { Suspense, lazy, useEffect, useState } from 'react';
 import { BrowserRouter as Router, Routes, Route, Navigate } from 'react-router-dom';
-import { CartProvider } from './context/CartContext';
+import { CartProvider, useCart } from './context/CartContext';
 import { AuthProvider } from './context/AuthContext';
 import { ToastProvider } from './context/ToastContext';
 import { WishlistProvider } from './context/WishlistContext';
 import { RecentlyViewedProvider } from './context/RecentlyViewedContext';
 import ErrorBoundary from './components/ErrorBoundary';
 import CartDrawer from './components/Cart/CartDrawer';
-import CheckoutModal from './components/Checkout/CheckoutModal';
 import ProtectedRoute from './components/ProtectedRoute';
 import ScrollToTop from './components/ScrollToTop';
 import PageMonitor from './components/PageMonitor';
@@ -21,7 +20,12 @@ const PageLoader = () => (
 );
 
 // Pages
-import ProductDetails from './pages/ProductDetails';
+// Product page and quick-checkout popup load on demand, then are
+// prefetched once the browser is idle so they still open instantly.
+const loadProductDetails = () => import('./pages/ProductDetails');
+const loadCheckoutModal = () => import('./components/Checkout/CheckoutModal');
+const ProductDetails = lazy(loadProductDetails);
+const CheckoutModal = lazy(loadCheckoutModal);
 const Home = lazy(() => import('./pages/Home'));
 const Shop = lazy(() => import('./pages/Shop'));
 const Collections = lazy(() => import('./pages/Collections'));
@@ -61,7 +65,37 @@ const AdminSpotlight = lazy(() => import('./pages/admin/SpotlightManager'));
 const AdminShowcase = lazy(() => import('./pages/admin/ShowcaseManager'));
 
 
+// Mounts the checkout popup only after it is first opened (then keeps it mounted).
+const CheckoutModalGate = () => {
+  const { isCheckoutModalOpen } = useCart();
+  const [hasOpened, setHasOpened] = useState(false);
+
+  if (isCheckoutModalOpen && !hasOpened) setHasOpened(true);
+  if (!hasOpened && !isCheckoutModalOpen) return null;
+  return (
+    <Suspense fallback={null}>
+      <CheckoutModal />
+    </Suspense>
+  );
+};
+
+const usePrefetchOnIdle = () => {
+  useEffect(() => {
+    const prefetch = () => {
+      loadProductDetails().catch(() => {});
+      loadCheckoutModal().catch(() => {});
+    };
+    if ('requestIdleCallback' in window) {
+      const id = window.requestIdleCallback(prefetch, { timeout: 4000 });
+      return () => window.cancelIdleCallback(id);
+    }
+    const t = setTimeout(prefetch, 2500);
+    return () => clearTimeout(t);
+  }, []);
+};
+
 function App() {
+  usePrefetchOnIdle();
   return (
     <ErrorBoundary>
       <Router>
@@ -75,7 +109,7 @@ function App() {
                 <RecentlyViewedProvider>
                   <div className="app">
                     <CartDrawer />
-                    <CheckoutModal />
+                    <CheckoutModalGate />
                     <Suspense fallback={<PageLoader />}>
                       <Routes>
                         {/* Public Routes */}
