@@ -178,12 +178,14 @@ CREATE TABLE public.web_events (
 -- Security hardening (December 2026)
 -- Source files in the project root: secure_orders_rls_part1_safe.sql, secure_orders_rls_part2_lockdown.sql,
 -- secure_profiles.sql, server_side_pricing_part1.sql, server_side_pricing_part2_lockdown.sql,
--- telegram_server_alerts_part1.sql, telegram_server_alerts_part2_trigger.sql, ntfy_server_alerts.sql
+-- telegram_server_alerts_part1.sql, telegram_server_alerts_part2_trigger.sql, ntfy_server_alerts.sql,
+-- sheets_server_log_part1.sql, sheets_server_log_part2_trigger.sql, meta_capi_server_events.sql
 -- =====================================================================
 
 -- Secrets, readable only by database functions (RLS on, no policies)
 CREATE TABLE public.private_config (
-  key text PRIMARY KEY,   -- 'telegram_bot_token', 'telegram_chat_id', 'ntfy_topic', 'google_script_url', 'google_script_secret'
+  key text PRIMARY KEY,   -- 'telegram_bot_token', 'telegram_chat_id', 'ntfy_topic', 'google_script_url', 'google_script_secret',
+                          -- 'meta_capi_token', 'meta_pixel_id', 'meta_api_version'
   value text NOT NULL
 );
 
@@ -193,6 +195,15 @@ CREATE TABLE public.tracking_otps (
   otp_hash text NOT NULL,           -- sha256 of the 6-digit code
   attempts int NOT NULL DEFAULT 0,  -- max 5
   expires_at timestamptz NOT NULL,  -- 10 minutes
+  created_at timestamptz NOT NULL DEFAULT now()
+);
+
+-- Browser details for the Meta Conversions API (RLS on, no policies)
+CREATE TABLE public.order_capi_meta (
+  order_id uuid PRIMARY KEY REFERENCES public.orders(id) ON DELETE CASCADE,
+  fbp text, fbc text,               -- Meta cookies (_fbp, _fbc)
+  ip text, user_agent text,         -- from request headers
+  source_url text, external_id text,
   created_at timestamptz NOT NULL DEFAULT now()
 );
 
@@ -223,3 +234,12 @@ CREATE TABLE public.tracking_otps (
 -- send_apps_script(p_payload jsonb)             -> POST to private_config.google_script_url with 'secret' = google_script_secret (not callable from the browser)
 -- notify_new_order_sheets(p_order_id uuid)      -> Google Sheets order row + confirmation email via the Apps Script (not callable from the browser)
 -- trg_order_items_alerts() now runs: notify_new_order_telegram, notify_new_order_ntfy, notify_new_order_sheets
+
+-- Meta Conversions API (meta_capi_server_events.sql)
+-- capture_order_capi_meta()  -> trigger orders_capture_capi_meta (AFTER INSERT ON orders, per row): saves x-cz-fbp/fbc/src/eid
+--                               request headers + IP + user agent into order_capi_meta
+-- capi_hash(text), capi_phone(text)             -> SHA-256 hex / 8801... phone normalization
+-- send_meta_capi_purchase(p_order_id uuid, p_test_code text default null) returns bigint (pg_net request id)
+--     POST graph.facebook.com/<meta_api_version>/<meta_pixel_id>/events, event_id = order id (dedup with browser Pixel)
+-- CREATE TRIGGER order_items_capi AFTER INSERT ON public.order_items
+--   REFERENCING NEW TABLE AS new_items FOR EACH STATEMENT EXECUTE FUNCTION public.trg_order_items_capi();

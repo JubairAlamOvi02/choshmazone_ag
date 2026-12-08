@@ -35,7 +35,7 @@ The project utilizes [Supabase](https://supabase.com/) as a Comprehensive Backen
     *   **bKash**: Digital payment integration for mobile banking.
     *   **Cash on Delivery (COD)**: Support for offline payments.
 *   **Transactional Email**: Google Apps Script acting as a lightweight mail gateway for OTP verification and automated order confirmations.
-*   **Analytics**: **Facebook Pixel / Meta Pixel** with standard event tracking (PageView, ViewContent, AddToCart, InitiateCheckout, Purchase).
+*   **Analytics**: **Facebook Pixel / Meta Pixel** with standard event tracking (PageView, ViewContent, AddToCart, InitiateCheckout, Purchase), plus **Meta Conversions API**: server-side Purchase sent by the database (pg_net), deduplicated by order ID.
 *   **WordPress & WooCommerce Integration**: Standardized CSV export engine adhering to native WooCommerce product importer specifications for bulk catalog migration and automated media library downloading.
 
 ## 4. Key Architectural Features
@@ -72,7 +72,8 @@ The application utilizes a **Mobile-First Responsive Strategy**:
 - **Fixed Mobile Experience**: Enhanced product cards on small screens with frozen images and permanently visible, high-accessibility "Add to Bag" and "Buy Now" buttons.
 - **Elite Performance**: 
     - **Route-Based Splitting**: Uses `React.lazy` and `Suspense` for on-demand chunk loading, reducing initial payload.
-    - **Build Optimization**: Custom `manualChunks` in Vite for vendor library caching.
+    - **Build Optimization**: `manualChunks` function in Vite: `vendor` (React, router) and `supabase` chunks cached across deploys; product page and Quick Checkout popup loaded on demand with idle prefetch.
+    - **WebP Assets**: bundled banners and category fallback images are WebP.
     - **Minification**: Integrated Terser for aggressive code reduction.
     - **LCP Tuning**: Optimized critical path images with `fetchpriority="high"` and eager loading.
     - **Lazy Rendering**: Asynchronous decoding and lazy loading for off-screen product assets.
@@ -161,6 +162,7 @@ The application utilizes a **Mobile-First Responsive Strategy**:
     - **Bangladeshi Phone Normalization (`formatMetaPhone`)**: Sanitizes and converts customer phone numbers to standard E.164 without leading `+` (`8801XXXXXXXXX`).
     - **Advanced Matching Parameters**: Pre-populates customer identity attributes (`ph`, `em`, `fn`, `ln`, `ct`, and `country: 'bd'`) into Meta Pixel on checkout submission and order completion.
     - **Event Deduplication (`eventID`)**: Emits unique `eventID` (`order.id` or `orderDisplayId`) on `Purchase` events to enable seamless client-side/server-side deduplication with Meta Conversions API (CAPI), maximizing Event Match Quality (EMQ) and ROAS.
+    - **Conversions API (live)**: database trigger sends a server-side `Purchase` with hashed customer data, IP, user agent, `fbp`/`fbc` and the same order-ID `event_id` (`meta_capi_server_events.sql`).
 - **Product Showcase Sections & Curated Collection Grids Engine**:
     - **Storefront Component Architecture (`ProductShowcaseCard.jsx`, `ProductShowcaseSection.jsx`, `ProductShowcaseList.jsx`)**: Modular, high-impact product showcase grid displaying curated eyewear collections on the homepage.
     - **High-Converting Visual Aesthetics**: 1:1 square photography with smooth zoom on hover, floating top-right "Sale" pill badge, dual-pricing typography (`Tk 1,190.00` & strikethrough `Tk 1,750.00`), title visibility toggle, and desktop hover action overlay (Add to Cart, Buy Now, View Details).

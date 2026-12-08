@@ -28,7 +28,7 @@ We are building a robust, stylish ecommerce website dedicated to selling sunglas
     - **Steadfast Delivery Routing**: ৳70 inside Dhaka, ৳100 Dhaka Sub-Urban (Gazipur, Narayanganj, Savar, Keraniganj), and ৳120 outside Dhaka.
     - **Integrated Item Controls**: Quantity stepper `[ − ] [ qty ] [ + ]` paired with an icon-only delete button `[ 🗑️ ]` located directly above the stepper.
     - **Full Checkout Page (`Checkout.jsx`)**: Synchronized with the 3-product free shipping rule, multi-tiered stock validation, fault-tolerant line item persistence (`variant_info` JSONB), server-side pricing and atomic order saving through the `place_order` database function (stale cart prices are updated instead of saved), real order number on the success page, strict 11-digit Bangladesh phone validation (`013`–`019`), nationwide coverage across all **64 districts** and **500+ thanas**, Cash on Delivery, and bKash payment support.
-- **Meta Ad Conversion Tracking**: Full Meta Pixel integration (`src/lib/metaPixel.js`) featuring Advanced Matching (`ph`, `em`, `fn`, `ln`, `ct`, `country: 'bd'`), persistent client `external_id` (synchronized with visitor session analytics), Bangladeshi E.164 phone normalization, route-level tracking via `PageMonitor.jsx`, and deduplicated `Purchase` events (`eventID`) optimized for Meta Conversions API (CAPI) alignment and higher Event Match Quality (EMQ).
+- **Meta Ad Conversion Tracking**: Full Meta Pixel integration (`src/lib/metaPixel.js`) featuring Advanced Matching (`ph`, `em`, `fn`, `ln`, `ct`, `country: 'bd'`), persistent client `external_id` (synchronized with visitor session analytics), Bangladeshi E.164 phone normalization, route-level tracking via `PageMonitor.jsx`, and deduplicated `Purchase` events (`eventID`) plus server-side Meta Conversions API (CAPI) Purchase events sent by the database with the same event ID, for higher Event Match Quality (EMQ).
 
 - **User Portal**:
     - Registration and Login system.
@@ -71,7 +71,7 @@ We are building a robust, stylish ecommerce website dedicated to selling sunglas
 - **Frontend**: React (Vite), Lucide Icons, Tailwind CSS v4.
 - **Backend/Data**: **Supabase** (PostgreSQL, Realtime, Auth, Storage, RLS, database functions/RPCs, pg_net).
 - **Hosting**: Vercel (auto-deploy from GitHub `master`), domain choshmazone.com.
-- **Ad & Conversion Tracking**: Meta Pixel (fbevents.js) with Advanced Matching, persistent external ID, and deduplication eventID for Meta Conversions API (CAPI).
+- **Ad & Conversion Tracking**: Meta Pixel (fbevents.js) with Advanced Matching, persistent external ID, and deduplication eventID, plus server-side Meta Conversions API (CAPI) from the database.
 - **Redundancy & Email**: Google Sheets Integration for order backups + Google Apps Script for transactional emails.
 - **Mobile Notification & Audio Alerts**: ntfy.sh push notifications and Telegram Bot API with inline keyboards (both sent from the database), plus the Web Audio API Cha-Ching synthesizer in the admin panel.
 - **Security**: RLS lockdown of orders and profiles, server-side pricing, server-side OTP, and secrets kept in the database (`private_config`), never in `VITE_*` variables.

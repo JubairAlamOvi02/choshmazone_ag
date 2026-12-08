@@ -619,5 +619,23 @@
   - Verified: anon cannot read orders/profiles, insert orders, or call alert functions; 12 `place_order` pricing tests passed; live bundle contains no bot token, no Telegram API call and no old ntfy topic.
   - Google Sheets order log moved to the database (`sheets_server_log_part1.sql`, `sheets_server_log_part2_trigger.sql`): `send_apps_script` adds a secret key (`private_config.google_script_secret`, Apps Script property `CZ_SECRET`); new deployment "Secured with CZ_SECRET"; old public deployments archived; `VITE_GOOGLE_SCRIPT_URL` removed. Fixes "undefined undefined" names from the quick checkout, keeps the phone leading 0, Dhaka-time dates, no confirmation email attempt without an email.
   - Fixed React hook order: `Input.jsx` (`useId` always called) and `ProductCard.jsx` (hooks before the early return, unused `useNavigate` removed); zero rules-of-hooks errors in the project.
-  - Next: later bundle splitting (535 kB main chunk), shared checkout logic, tests, Meta CAPI, and removing the hardcoded master-admin email override in `AuthContext.jsx`.
+  - Next: shared checkout logic, tests, and removing the hardcoded master-admin email override in `AuthContext.jsx`.
+
+- Task 116 (Site Speed: Code Splitting & Image Optimization): Completed (December 2026)
+  - Product page (`ProductDetails.jsx`) and Quick Checkout popup (`CheckoutModal.jsx`) are now loaded on demand (`React.lazy`) instead of with every page. `CheckoutModalGate` in `App.jsx` mounts the popup only after it is first opened; both are prefetched when the browser is idle, so they still open instantly.
+  - `vite.config.js` `manualChunks` is now a function: `vendor` (react, react-dom, scheduler, react-router) and `supabase` (@supabase/*) chunks stay cached across deploys. Previously react-dom was bundled into the main file.
+  - Initial JavaScript (gzip): 164 kB to 130 kB; main app file 527 kB to 41 kB (raw).
+  - Bundled fallback images converted to WebP: `hero_banner`, `promo_banner`, `product_1-4` (each 360-870 KB to 11-115 KB). The promo banner (no image set in admin) is downloaded by every visitor: 712 KB to 56 KB.
+  - Live home banner re-uploaded through Admin > Media (2.16 MB PNG to 85 KB WebP; admin uploads are compressed automatically).
+  - Verified: home, shop, product, checkout and admin login render in a headless browser with no errors; Buy Now popup opens; live deploy hashes match the local build.
+
+- Task 117 (Meta Conversions API - Server-Side Purchase Events): Completed (December 2026)
+  - New `meta_capi_server_events.sql`: when an order is saved, the database sends a `Purchase` event to Meta (Graph API `v23.0`, pixel `28809507428687294`) via pg_net. Not affected by ad blockers or iPhone privacy features.
+  - Deduplication: server `event_id` = order ID, the same as the browser Pixel's `eventID`, so each order counts once.
+  - `src/lib/api/orders.js` adds headers to the `place_order` request: `x-cz-fbp` (_fbp cookie), `x-cz-fbc` (_fbc cookie), `x-cz-src` (page URL), `x-cz-eid` (user ID or visitor ID, same as the Pixel `external_id`). `place_order` itself is unchanged.
+  - Trigger `orders_capture_capi_meta` saves these plus the customer IP and user agent into `order_capi_meta` (database-only table).
+  - Trigger `order_items_capi` calls `send_meta_capi_purchase(order_id)`: hashed (SHA-256) email, phone (8801...), first/last name, district, country; value in BDT, product IDs, item count. Separate from the Telegram/ntfy/Sheets trigger; failures never block an order.
+  - Access token in `private_config.meta_capi_token` (generated in Events Manager > Settings > Conversions API).
+  - Verified: test event (`TEST75762`) accepted by Meta (200, `events_received: 1`); order request headers confirmed in a headless browser without placing an order; live site serves the new code.
+  - Pending: confirm `order_capi_meta` gets IP / browser / fbp on the first real order after the update.
 

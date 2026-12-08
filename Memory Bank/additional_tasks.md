@@ -536,3 +536,8 @@
 - [x] **Google Sheets order log from the database**: secret key check in the Apps Script, new deployment, old links archived; real customer names (no more "undefined undefined"), Dhaka-time dates, phone keeps leading 0.
 - [x] **React hook order fixes** in `Input.jsx` / `ProductCard.jsx`.
 
+## Phase 52: Faster Site & Meta Server-Side Tracking
+- [x] **Faster first load**: product page and Buy Now popup load on demand (prefetched when idle); React and Supabase in separate long-cached files.
+- [x] **Lighter images**: built-in banners and category pictures converted to WebP (up to 25 times smaller); live home banner re-uploaded (2.16 MB to 85 KB).
+- [x] **Meta Conversions API**: the database sends each order's Purchase event to Meta, deduplicated with the browser Pixel by order ID; customer data hashed; token stored in `private_config`.
+

@@ -745,5 +745,23 @@
 - [ ] **Next**:
   - [x] Move Google Sheets order logging to the database (secret-key protected Apps Script, old deployments archived).
   - [x] Fix React hook issues in `Input.jsx` and `ProductCard.jsx`.
-  - [ ] Bundle splitting, shared checkout logic, tests, Meta CAPI, remove master-admin email override in `AuthContext.jsx`.
+  - [x] Bundle splitting and image optimization (Phase 71).
+  - [x] Meta Conversions API (Phase 72).
+  - [ ] Shared checkout logic, tests, remove master-admin email override in `AuthContext.jsx`.
+
+## Phase 71: Site Speed (Code Splitting & Image Optimization)
+- [x] **On-Demand Loading (Task Id: 626)**:
+  - [x] `ProductDetails` and `CheckoutModal` lazy-loaded in `App.jsx`; `CheckoutModalGate` mounts the popup after first open; idle prefetch.
+  - [x] `manualChunks` function: `vendor` (React + router) and `supabase` chunks; main app file 527 kB to 41 kB.
+- [x] **Image Optimization (Task Id: 627)**:
+  - [x] Bundled fallback images converted to WebP (`hero_banner`, `promo_banner`, `product_1-4`); imports updated in `Hero`, `PromotionalBanner`, `FeaturedCollections`, `Collections`, `MediaManager`, `data/products.js`.
+  - [x] Live home banner re-uploaded via Admin > Media (2.16 MB to 85 KB).
+
+## Phase 72: Meta Conversions API (CAPI)
+- [x] **Server-Side Purchase Events (Task Id: 628)**:
+  - [x] `order_capi_meta` table + trigger `orders_capture_capi_meta` (fbp, fbc, IP, user agent, page URL, external ID from request headers).
+  - [x] `send_meta_capi_purchase(order_id, test_code)` with SHA-256 hashed customer data; trigger `order_items_capi`.
+  - [x] `orders.js` sends `x-cz-*` headers with `place_order`.
+  - [x] Token in `private_config.meta_capi_token`; test event accepted by Meta.
+  - [ ] Confirm IP / browser / fbp captured on the first real order.
 

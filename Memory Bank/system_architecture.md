@@ -85,7 +85,9 @@
     - **Code Splitting**: Route-level granularity via `React.lazy` and `Suspense`.
     - **Asset Priority**: `fetchpriority="high"` for critical path Above-The-Fold (ATF) images.
     - **Asset Lazy Loading**: `loading="lazy"` for below-the-fold content.
-    - **Build Pipeline**: Custom manual chunks for vendor caching and Terser minification.
+    - **Build Pipeline**: `manualChunks` function splitting `vendor` (React, router) and `supabase` into long-cached chunks; Terser minification.
+    - **On-Demand Heavy UI**: `ProductDetails` and `CheckoutModal` are lazy; `CheckoutModalGate` (`App.jsx`) mounts the popup after first open; both prefetched with `requestIdleCallback`.
+    - **Bundled Images**: fallback banners and category images are WebP (`src/assets/*.webp`).
     - **UI Strategy**: Mobile-first utility-class approach utilizing modern flexbox/grid and full-screen mobile drawers.
 
 ### Backend (Supabase)
@@ -98,9 +100,10 @@
     *   `request_tracking_otp` / `verify_tracking_otp`: Track Order email OTP.
     *   `get_recent_purchased_products(p_limit)`: product IDs only, for the "Recently Purchased" widget.
     *   `get_reviewer_names(p_ids)`: reviewer display names without exposing profiles.
+    *   Meta CAPI: `send_meta_capi_purchase(order_id, test_code)`, `capture_order_capi_meta` (trigger), `capi_hash`, `capi_phone` (not callable from the browser).
     *   Alerts: `notify_new_order_telegram`, `notify_new_order_ntfy`, `send_telegram`, `send_ntfy` (not callable from the browser); admin-only helpers `admin_telegram_test`, `admin_ntfy_test`, `admin_ntfy_topic`, `admin_http_result`.
-*   **pg_net**: outgoing HTTP from the database (Telegram, ntfy, Apps Script OTP email). Requests are sent after the transaction commits; replies are in `net._http_response`.
-*   **`private_config` table**: secrets (Telegram bot token, Telegram chat ID, ntfy topic, Apps Script URL). RLS on with no policies, so only database functions can read it.
+*   **pg_net**: outgoing HTTP from the database (Telegram, ntfy, Apps Script, Meta Conversions API). Requests are sent after the transaction commits; replies are in `net._http_response`.
+*   **`private_config` table**: secrets (Telegram bot token, Telegram chat ID, ntfy topic, Apps Script URL and secret, Meta CAPI token, Meta pixel ID and API version). RLS on with no policies, so only database functions can read it.
 
 ### Server-Side Order Alerts
 *   Trigger `order_items_alerts` (AFTER INSERT on `order_items`, once per statement) calls `notify_new_order_telegram`, `notify_new_order_ntfy` and `notify_new_order_sheets` for each new order. Each alert runs in its own exception block, so a failed alert never cancels the order or the other alert.
@@ -209,7 +212,7 @@
 
 #### 10. `private_config`
 *Secrets readable only by database functions (RLS on, no policies).*
-*   `key` (Text, Primary Key) - `telegram_bot_token`, `telegram_chat_id`, `ntfy_topic`, `google_script_url`, `google_script_secret`
+*   `key` (Text, Primary Key) - `telegram_bot_token`, `telegram_chat_id`, `ntfy_topic`, `google_script_url`, `google_script_secret`, `meta_capi_token`, `meta_pixel_id`, `meta_api_version`
 *   `value` (Text)
 
 #### 11. `tracking_otps`
@@ -218,6 +221,14 @@
 *   `otp_hash` (Text) - sha256 of the code
 *   `attempts` (Integer, max 5)
 *   `expires_at` (Timestamp, 10 minutes)
+*   `created_at` (Timestamp)
+
+#### 12. `order_capi_meta`
+*Browser details for the Meta Conversions API, one row per order (RLS on, no policies).*
+*   `order_id` (UUID, Primary Key, FK orders, cascade delete)
+*   `fbp`, `fbc` (Text) - Meta browser / click cookies
+*   `ip`, `user_agent` (Text) - from the request headers
+*   `source_url`, `external_id` (Text)
 *   `created_at` (Timestamp)
 
 ### B. Relationships
@@ -246,7 +257,7 @@
     *   `products`: Full CRUD permissions.
     *   `orders` / `order_items`: "Admins manage orders" / "Admins manage order items" (ALL).
     *   `profiles`: "Admins manage profiles" (ALL).
-5.  **Private tables**: `private_config` and `tracking_otps` have RLS on and no policies (database functions only).
+5.  **Private tables**: `private_config`, `tracking_otps` and `order_capi_meta` have RLS on and no policies (database functions only).
 
 ### Application Flow
 1.  **Login**: User submits credentials to `/login`.
@@ -303,10 +314,12 @@ Given the constraints of traditional cPanel hosting (MySQL-centric) versus our m
 *   Vercel Environment Variables (Production): `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY` (the only two the website needs).
 *   `.env` is git-ignored (`.gitignore`); it was removed from git tracking in December 2026. Never put secrets in `VITE_*` variables: Vite embeds them in the public website code.
 
-### Meta Ad Tracking Strategy: Meta Pixel & Conversions API (CAPI) Preparation
+### Meta Ad Tracking Strategy: Meta Pixel + Conversions API (CAPI, live since December 2026)
 *   **Client-Side Tracking (`src/lib/metaPixel.js`)**: Meta Pixel (ID: `28809507428687294`) embedded in `index.html` with advanced initialization.
 *   **Persistent External ID**: Every visitor is assigned an `external_id` anchored to the persistent `visitor_id` generated by `src/lib/tracker.js` (or their authenticated Supabase `user_id`). This ID is continuously maintained across routes via `PageMonitor.jsx`.
 *   **Advanced Matching**: Automatically cleans, formats, and supplies customer identity attributes to Meta: E.164 Bangladeshi phone numbers (`8801XXXXXXXXX`), sanitized lowercase email (`em`), first name (`fn`), last name (`ln`), city/district (`ct`), and country code (`bd`).
 *   **Event Deduplication**: `Purchase` events carry an explicit `eventID` set to the unique Order ID (`order.id` or `orderDisplayId`). This guarantees that when server-side CAPI events are dispatched, Meta can deduplicate them with 100% accuracy, boosting Event Match Quality (EMQ) and campaign ROAS.
+*   **Server-Side Purchase (CAPI)**: `meta_capi_server_events.sql`. The website adds `x-cz-fbp`, `x-cz-fbc`, `x-cz-src`, `x-cz-eid` headers to the `place_order` request (`src/lib/api/orders.js`); trigger `orders_capture_capi_meta` saves them with the IP and user agent in `order_capi_meta`; trigger `order_items_capi` runs `send_meta_capi_purchase`, which POSTs to `graph.facebook.com/v23.0/<pixel>/events` with SHA-256 hashed em/ph/fn/ln/ct/country, `event_id` = order ID. Token: `private_config.meta_capi_token`.
+*   **Testing**: in the SQL editor, `select send_meta_capi_purchase(<order id>, 'TESTxxxxx')` with the code from Events Manager > Test events, then read `net._http_response` (expect 200, `events_received: 1`).
 
 
