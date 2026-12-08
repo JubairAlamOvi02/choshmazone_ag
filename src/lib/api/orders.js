@@ -1,6 +1,30 @@
 
 import { supabase } from '../supabaseClient';
 import { cacheManager } from '../cache';
+import { getMetaCookie } from '../metaPixel';
+import { getVisitorId } from '../tracker';
+
+// Same identifiers the browser Pixel uses, so Meta can match and dedupe both events.
+const getCapiHeaders = async () => {
+    const headers = {};
+    try {
+        const fbp = getMetaCookie('_fbp');
+        const fbc = getMetaCookie('_fbc');
+        if (fbp) headers['x-cz-fbp'] = fbp;
+        if (fbc) headers['x-cz-fbc'] = fbc;
+        headers['x-cz-src'] = window.location.origin + window.location.pathname;
+
+        const { data } = await supabase.auth.getSession();
+        const externalId = data?.session?.user?.id || getVisitorId();
+        if (externalId) headers['x-cz-eid'] = String(externalId);
+    } catch {
+        // Tracking details are optional; never block the order
+    }
+    // Header values must be plain ASCII
+    return Object.fromEntries(
+        Object.entries(headers).filter(([, v]) => v && /^[\x20-\x7E]+$/.test(v))
+    );
+};
 
 export const orderParams = {
     // Create a new order with its items.
@@ -59,11 +83,18 @@ export const orderParams = {
             };
         });
 
-        const { data, error } = await supabase.rpc('place_order', {
+        // Browser details for the server-side Meta Purchase event (Conversions API).
+        // The database saves these headers with the order (meta_capi_server_events.sql).
+        const capiHeaders = await getCapiHeaders();
+        let request = supabase.rpc('place_order', {
             p_order: orderData,
             p_items: rpcItems,
             p_expected_total: expectedTotal
         });
+        for (const [name, value] of Object.entries(capiHeaders)) {
+            request = request.setHeader(name, value);
+        }
+        const { data, error } = await request;
 
         if (error) throw error;
 
