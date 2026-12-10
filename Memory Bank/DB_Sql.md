@@ -241,5 +241,16 @@ CREATE TABLE public.order_capi_meta (
 -- capi_hash(text), capi_phone(text)             -> SHA-256 hex / 8801... phone normalization
 -- send_meta_capi_purchase(p_order_id uuid, p_test_code text default null) returns bigint (pg_net request id)
 --     POST graph.facebook.com/<meta_api_version>/<meta_pixel_id>/events, event_id = order id (dedup with browser Pixel)
+-- Status events (meta_capi_order_status_events.sql)
+-- order_capi_events (order_id, event_name, request_id, sent_at), PK (order_id, event_name), RLS on, no policies
+-- send_meta_capi_event(p_order_id, p_event_name, p_event_id, p_test_code) -> general sender; send_meta_capi_purchase wraps it
+-- capi_status_event(status) -> 'OrderConfirmed' | 'OrderCancelled' | null
+-- CREATE TRIGGER orders_capi_status AFTER UPDATE OF status ON public.orders FOR EACH ROW
+--   WHEN (new.status IS DISTINCT FROM old.status) EXECUTE FUNCTION public.trg_orders_capi_status();
+-- Spam protection (order_spam_protection.sql, pending install)
+-- phone_key(text) -> last 10 digits; index orders_phone_key_idx
+-- private_config: 'order_limit_per_day' (3), 'order_limit_per_10min' (2)
+-- CREATE TRIGGER orders_rate_limit BEFORE INSERT ON public.orders -> raises TOO_MANY_ORDERS (admins exempt)
+-- CREATE TRIGGER orders_warn_previous_fake AFTER INSERT ON public.orders -> Telegram warning if phone has a 'fake' order
 -- CREATE TRIGGER order_items_capi AFTER INSERT ON public.order_items
 --   REFERENCING NEW TABLE AS new_items FOR EACH STATEMENT EXECUTE FUNCTION public.trg_order_items_capi();

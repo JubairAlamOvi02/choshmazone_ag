@@ -539,5 +539,7 @@
 ## Phase 52: Faster Site & Meta Server-Side Tracking
 - [x] **Faster first load**: product page and Buy Now popup load on demand (prefetched when idle); React and Supabase in separate long-cached files.
 - [x] **Lighter images**: built-in banners and category pictures converted to WebP (up to 25 times smaller); live home banner re-uploaded (2.16 MB to 85 KB).
+- [x] **Fake-order signals for Meta**: Confirmed / Fake status changes send `OrderConfirmed` / `OrderCancelled`; "Confirmed Order" conversion and "Fake / cancelled buyers" audience created in Meta.
+- [ ] **Order spam protection**: max 3 orders per phone per day (2 per 10 minutes), Telegram warning for phones with a past fake order. Code ready, not yet installed.
 - [x] **Meta Conversions API**: the database sends each order's Purchase event to Meta, deduplicated with the browser Pixel by order ID; customer data hashed; token stored in `private_config`.
 

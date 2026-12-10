@@ -96,7 +96,15 @@ export const orderParams = {
         }
         const { data, error } = await request;
 
-        if (error) throw error;
+        if (error) {
+            // Per-phone order limit reached (order_spam_protection.sql)
+            if (String(error.message || '').includes('TOO_MANY_ORDERS')) {
+                const err = new Error('TOO_MANY_ORDERS');
+                err.code = 'TOO_MANY_ORDERS';
+                throw err;
+            }
+            throw error;
+        }
 
         if (data?.error === 'price_changed') {
             const err = new Error('PRICE_CHANGED');

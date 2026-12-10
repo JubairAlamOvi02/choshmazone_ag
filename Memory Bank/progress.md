@@ -639,3 +639,26 @@
   - Verified: test event (`TEST75762`) accepted by Meta (200, `events_received: 1`); order request headers confirmed in a headless browser without placing an order; live site serves the new code.
   - Pending: confirm `order_capi_meta` gets IP / browser / fbp on the first real order after the update.
 
+- Task 118 (Meta Fake-Order Signals): Completed (December 2026)
+  - Meta cannot remove a Purchase it has received, so order status changes now send custom events instead (`meta_capi_order_status_events.sql`):
+    - `OrderConfirmed` when an order becomes confirmed / shipped / delivered / completed.
+    - `OrderCancelled` when it becomes cancelled / returned / refunded / fake.
+    - Sent once per order (log table `order_capi_events`); pending orders send nothing.
+  - Trigger `orders_capi_status` (AFTER UPDATE OF status ON orders). Shared sender `send_meta_capi_event(order_id, event_name, event_id, test_code)`; `send_meta_capi_purchase` now wraps it.
+  - New admin order status **Fake** (id `fake`).
+  - Backfilled events for the last 7 days (3 delivered, 3 fake, 1 returned).
+  - Meta setup:
+    - Custom Conversion **Confirmed Order** (event `OrderConfirmed`, category Purchase).
+    - Website Custom Audience **Fake / cancelled buyers** (`OrderCancelled`, 180 days).
+    - Both events show as Active with event match quality 7.8/10.
+  - Pending: exclude the audience from active ad sets; switch optimization to Confirmed Order when volume allows.
+
+- Task 119 (Order Spam Protection): Code ready, database part not yet installed (December 2026)
+  - `order_spam_protection.sql`:
+    - Trigger `orders_rate_limit` (BEFORE INSERT ON orders) blocks a 4th order from the same phone in 24 hours, or a 3rd in 10 minutes (`TOO_MANY_ORDERS`). Admins exempt.
+    - Limits are stored in `private_config` (`order_limit_per_day`, `order_limit_per_10min`).
+    - Phones are compared by their last 10 digits (`phone_key`).
+  - Trigger `orders_warn_previous_fake` sends a Telegram "possible fake order" warning when the phone already has an order marked Fake; the order still goes through.
+  - Website: `orders.js` maps the error to `TOO_MANY_ORDERS`; `CheckoutModal.jsx` and `Checkout.jsx` show a Bangla "please call/WhatsApp us" message. Verified with a simulated database reply in a headless browser (no order created).
+  - Open items are tracked in `pending_checklist.md`.
+

@@ -428,6 +428,10 @@ const CheckoutModal = () => {
                 showToast('কিছু পণ্যের দাম পরিবর্তন হয়েছে। নতুন মোট দেখে আবার অর্ডার নিশ্চিত করুন।', 'warning');
                 return;
             }
+            if (error.code === 'TOO_MANY_ORDERS') {
+                showToast('এই নম্বর থেকে আজ অনেকগুলো অর্ডার করা হয়েছে। নতুন অর্ডারের জন্য অনুগ্রহ করে আমাদের ফোন বা WhatsApp-এ যোগাযোগ করুন।', 'error');
+                return;
+            }
             console.error('Checkout error:', error);
             showToast('অর্ডার প্রসেস করতে সমস্যা হয়েছে: ' + (error.message || 'আবার চেষ্টা করুন'), 'error');
         } finally {

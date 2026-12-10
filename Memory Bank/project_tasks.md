@@ -764,4 +764,13 @@
   - [x] `orders.js` sends `x-cz-*` headers with `place_order`.
   - [x] Token in `private_config.meta_capi_token`; test event accepted by Meta.
   - [ ] Confirm IP / browser / fbp captured on the first real order.
+- [x] **Fake-Order Signals (Task Id: 629)**:
+  - [x] `OrderConfirmed` / `OrderCancelled` events on status change (`orders_capi_status`, `order_capi_events`).
+  - [x] "Fake" order status; last-7-days backfill.
+  - [x] Meta Custom Conversion "Confirmed Order" and Custom Audience "Fake / cancelled buyers".
+  - [ ] Exclude the audience from active ad sets.
+
+## Phase 73: Order Spam Protection
+- [ ] **Per-Phone Order Limit (Task Id: 630)**: `orders_rate_limit` (3 per 24 h, 2 per 10 min, admins exempt); website shows a Bangla call/WhatsApp message. Code ready; run `order_spam_protection.sql`.
+- [ ] **Past Fake Warning (Task Id: 631)**: `orders_warn_previous_fake` Telegram warning for phones with a previous Fake order.
 

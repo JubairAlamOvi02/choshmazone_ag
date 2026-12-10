@@ -460,6 +460,10 @@ const Checkout = () => {
                 showToast('Some prices have changed. Please review your updated total and place the order again.', 'warning');
                 return;
             }
+            if (error.code === 'TOO_MANY_ORDERS') {
+                showToast('এই নম্বর থেকে আজ অনেকগুলো অর্ডার করা হয়েছে। নতুন অর্ডারের জন্য অনুগ্রহ করে আমাদের ফোন বা WhatsApp-এ যোগাযোগ করুন।', 'error');
+                return;
+            }
             console.error('Error placing order:', error);
             showToast('There was an issue processing your order: ' + error.message, 'error');
         } finally {
