@@ -247,7 +247,7 @@ CREATE TABLE public.order_capi_meta (
 -- capi_status_event(status) -> 'OrderConfirmed' | 'OrderCancelled' | null
 -- CREATE TRIGGER orders_capi_status AFTER UPDATE OF status ON public.orders FOR EACH ROW
 --   WHEN (new.status IS DISTINCT FROM old.status) EXECUTE FUNCTION public.trg_orders_capi_status();
--- Spam protection (order_spam_protection.sql, pending install)
+-- Spam protection (order_spam_protection.sql, live)
 -- phone_key(text) -> last 10 digits; index orders_phone_key_idx
 -- private_config: 'order_limit_per_day' (3), 'order_limit_per_10min' (2)
 -- CREATE TRIGGER orders_rate_limit BEFORE INSERT ON public.orders -> raises TOO_MANY_ORDERS (admins exempt)

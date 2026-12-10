@@ -771,6 +771,6 @@
   - [ ] Exclude the audience from active ad sets.
 
 ## Phase 73: Order Spam Protection
-- [ ] **Per-Phone Order Limit (Task Id: 630)**: `orders_rate_limit` (3 per 24 h, 2 per 10 min, admins exempt); website shows a Bangla call/WhatsApp message. Code ready; run `order_spam_protection.sql`.
-- [ ] **Past Fake Warning (Task Id: 631)**: `orders_warn_previous_fake` Telegram warning for phones with a previous Fake order.
+- [x] **Per-Phone Order Limit (Task Id: 630)**: `orders_rate_limit` (3 per 24 h, 2 per 10 min, admins exempt); website shows a Bangla call/WhatsApp message.
+- [x] **Past Fake Warning (Task Id: 631)**: `orders_warn_previous_fake` Telegram warning for phones with a previous Fake order.
 

@@ -1,7 +1,7 @@
 # Pending Checklist
 
 Things still to do or confirm. An item is ticked `[x]` only after the owner confirms it is done.
-Last updated: 2026-12-08
+Last updated: 2026-12-10
 
 ## 1. Meta fake-order tracking (follow-up on 2026-12-09, Windows reminder "CZ Meta events check" at 10:00 AM)
 
@@ -30,21 +30,21 @@ Background: when an admin changes an order's status, the database sends a custom
   ```
   Expected: `has_fbp`, `has_ip`, `has_browser` = true (`has_fbc` is true only for visitors from an ad click).
 
-## 3. Order spam protection (code ready, not installed yet)
+## 3. Order spam protection (live since 2026-12-10)
 
 Per phone number: max 3 orders in 24 hours and 2 in 10 minutes (admins exempt); a phone with a past
 **Fake** order can still order, but the Telegram group gets a "possible fake order" warning.
 Limits are adjustable in `private_config` (`order_limit_per_day`, `order_limit_per_10min`).
 
-- [ ] **Run `order_spam_protection.sql`** in Supabase SQL Editor. Expected: 2 rows, `orders_rate_limit` and `orders_warn_previous_fake`.
-- [ ] **Push the website update** (`src/lib/api/orders.js`, `CheckoutModal.jsx`, `Checkout.jsx`): shows blocked customers a Bangla "please call/WhatsApp us" message instead of an error code. Can be pushed before or after the SQL.
-- [ ] Confirm it's live (Claude checks the live site).
+- [x] **Run `order_spam_protection.sql`** in Supabase SQL Editor (installed 2026-12-10 in two parts; both triggers confirmed).
+- [x] **Push the website update** (pushed 2026-12-10, commit 3a157eb) (`src/lib/api/orders.js`, `CheckoutModal.jsx`, `Checkout.jsx`): shows blocked customers a Bangla "please call/WhatsApp us" message instead of an error code. Can be pushed before or after the SQL.
+- [x] Confirm it's live (verified 2026-12-10).
 
 ## 4. Housekeeping
 
 - [ ] Remove `VITE_GOOGLE_SCRIPT_URL` from Vercel environment variables (if still there).
 - [ ] Delete test orders `96CD1700` and `BA61636E`.
-- [ ] Commit and push the Memory Bank updates.
+- [x] Commit and push the Memory Bank updates (2026-12-10, commit 3a157eb).
 
 ## Done
 - [x] Meta CAPI Purchase events live and tested (2026-12-08).

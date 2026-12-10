@@ -653,7 +653,7 @@
     - Both events show as Active with event match quality 7.8/10.
   - Pending: exclude the audience from active ad sets; switch optimization to Confirmed Order when volume allows.
 
-- Task 119 (Order Spam Protection): Code ready, database part not yet installed (December 2026)
+- Task 119 (Order Spam Protection): Completed (live since 10 December 2026)
   - `order_spam_protection.sql`:
     - Trigger `orders_rate_limit` (BEFORE INSERT ON orders) blocks a 4th order from the same phone in 24 hours, or a 3rd in 10 minutes (`TOO_MANY_ORDERS`). Admins exempt.
     - Limits are stored in `private_config` (`order_limit_per_day`, `order_limit_per_10min`).
