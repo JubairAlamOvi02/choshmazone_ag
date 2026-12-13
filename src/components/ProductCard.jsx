@@ -38,12 +38,12 @@ const ProductCard = ({ product }) => {
     return (
         <div className="flex flex-col bg-surface rounded-md overflow-hidden md:hover:-translate-y-1 md:transition-transform md:duration-300 group border border-border/20 md:border-transparent">
             <Link to={`/product/${id}`} className="no-underline text-inherit">
-                <div className="relative aspect-square overflow-hidden bg-gray-100">
-                    {/* Primary Image - Never hidden, smooth zoom on hover */}
+                <div className="relative aspect-square overflow-hidden bg-white">
+                    {/* Primary Image - whole photo visible (contain), smooth zoom on hover */}
                     <OptimizedImage
                         src={image}
                         alt={title}
-                        className="absolute inset-0 w-full h-full object-cover md:group-hover:scale-105 md:transition-transform md:duration-500"
+                        className="absolute inset-0 w-full h-full object-contain md:group-hover:scale-105 md:transition-transform md:duration-500"
                     />
 
                     {/* Hover Image (if available, smoothly crossfades over the primary image) */}
@@ -51,7 +51,7 @@ const ProductCard = ({ product }) => {
                         <OptimizedImage
                             src={hoverImage}
                             alt={`${title} - alternate view`}
-                            className="absolute inset-0 w-full h-full object-cover opacity-0 md:group-hover:opacity-100 md:group-hover:scale-105 md:transition-all md:duration-500 z-10 pointer-events-none"
+                            className="absolute inset-0 w-full h-full object-contain opacity-0 md:group-hover:opacity-100 md:group-hover:scale-105 md:transition-all md:duration-500 z-10 pointer-events-none"
                         />
                     )}
 
