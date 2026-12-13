@@ -2,6 +2,9 @@ import { supabase } from '../supabaseClient';
 import { cacheManager } from '../cache';
 import { compressImage } from '../imageCompressor';
 
+// Requests for the product list that are already on their way
+const inflight = new Map();
+
 export const productParams = {
     // Fetch all products with caching
     fetchAll: async (activeOnly = false) => {
@@ -14,21 +17,32 @@ export const productParams = {
             return cachedData;
         }
 
-        let query = supabase
-            .from('products')
-            .select('*');
+        // Several sections ask for the product list at the same moment: share one request
+        if (inflight.has(cacheKey)) return inflight.get(cacheKey);
 
-        if (activeOnly) {
-            query = query.eq('is_active', true);
+        const request = (async () => {
+            let query = supabase
+                .from('products')
+                .select('*');
+
+            if (activeOnly) {
+                query = query.eq('is_active', true);
+            }
+
+            const { data, error } = await query.order('created_at', { ascending: false });
+
+            if (error) throw error;
+
+            // Cache for 5 minutes
+            cacheManager.set(cacheKey, data, 1000 * 60 * 5);
+            return data;
+        })();
+        inflight.set(cacheKey, request);
+        try {
+            return await request;
+        } finally {
+            inflight.delete(cacheKey);
         }
-
-        const { data, error } = await query.order('created_at', { ascending: false });
-
-        if (error) throw error;
-
-        // Cache for 5 minutes
-        cacheManager.set(cacheKey, data, 1000 * 60 * 5);
-        return data;
     },
 
     // Fetch single product by ID

@@ -4,6 +4,7 @@ import { compressImage } from '../imageCompressor';
 const CACHE_STORAGE_KEY = 'cz_site_settings_cache';
 
 let settingsCache = null;
+let settingsInflight = null;
 try {
     const stored = localStorage.getItem(CACHE_STORAGE_KEY);
     if (stored) {
@@ -346,24 +347,38 @@ export const settingsParams = {
 
     fetchAll: async (forceRefresh = false) => {
         if (settingsCache && !forceRefresh) return settingsCache;
+        // Several components ask at the same moment on page load: share one request
+        if (settingsInflight && !forceRefresh) return settingsInflight;
 
-        const { data, error } = await supabase
-            .from('site_settings')
-            .select('*');
-        if (error) {
-            if (error.code === '42P01') { // Table missing
-                console.warn('[Settings] site_settings table missing. Using fallbacks.');
-                return [];
+        const request = (async () => {
+            const { data, error } = await supabase
+                .from('site_settings')
+                .select('*');
+            if (error) {
+                if (error.code === '42P01') { // Table missing
+                    console.warn('[Settings] site_settings table missing. Using fallbacks.');
+                    return [];
+                }
+                throw error;
             }
-            throw error;
-        }
 
-        settingsCache = data;
-        updateLocalStorage(data);
-        return data;
+            settingsCache = data;
+            updateLocalStorage(data);
+            return data;
+        })();
+        settingsInflight = request;
+        try {
+            return await request;
+        } finally {
+            if (settingsInflight === request) settingsInflight = null;
+        }
     },
 
     get: async (key) => {
+        // Wait for a full settings load that is already on its way instead of a second request
+        if (!settingsCache && settingsInflight) {
+            try { await settingsInflight; } catch { /* fall through to single fetch */ }
+        }
         // Try cache first
         if (settingsCache) {
             const cached = settingsCache.find(s => s.key === key);

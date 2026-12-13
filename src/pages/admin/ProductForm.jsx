@@ -139,8 +139,8 @@ const ProductForm = () => {
         }));
         setMediaItems(prev => [...prev, ...newItems]);
 
-        // Compress each image in background to WebP under ~100 KB
-        for (const item of newItems) {
+        // Compress all images in background (at the same time) to WebP under ~100 KB
+        await Promise.all(newItems.map(async (item) => {
             try {
                 const compressed = await compressImage(item.data, {
                     maxWidth: 1200,
@@ -159,7 +159,7 @@ const ProductForm = () => {
                 console.warn('Compression error for item:', err);
                 setMediaItems(prev => prev.map(m => m.id === item.id ? { ...m, isCompressing: false } : m));
             }
-        }
+        }));
     };
 
     const handleDragStart = (e, index) => {
@@ -244,32 +244,19 @@ const ProductForm = () => {
         setError(null);
 
         try {
-            let allImages = [];
-            let imageUrl = '';
-
-            for (let i = 0; i < mediaItems.length; i++) {
-                const item = mediaItems[i];
-                let finalUrl = '';
-                if (item.type === 'file') {
-                    finalUrl = await productParams.uploadImage(item.data);
-                } else {
-                    finalUrl = item.data;
-                }
-                allImages.push(finalUrl);
-                if (i === 0) {
-                    imageUrl = finalUrl;
-                }
-            }
-
-            // Upload variant images
-            const finalVariants = await Promise.all(formData.variants.map(async (variant) => {
-                const file = variantFiles[variant.id];
-                let varImageUrl = variant.image_url;
-                if (file) {
-                    varImageUrl = await productParams.uploadImage(file);
-                }
-                return { ...variant, image_url: varImageUrl };
-            }));
+            // Upload all product photos and variant photos at the same time
+            // (order of the gallery is kept: Promise.all returns results in order)
+            const [allImages, finalVariants] = await Promise.all([
+                Promise.all(mediaItems.map(item =>
+                    item.type === 'file' ? productParams.uploadImage(item.data) : item.data
+                )),
+                Promise.all(formData.variants.map(async (variant) => {
+                    const file = variantFiles[variant.id];
+                    const varImageUrl = file ? await productParams.uploadImage(file) : variant.image_url;
+                    return { ...variant, image_url: varImageUrl };
+                }))
+            ]);
+            const imageUrl = allImages[0] || '';
 
             const payload = {
                 name: formData.name,
