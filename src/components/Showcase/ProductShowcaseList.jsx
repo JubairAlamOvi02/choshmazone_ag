@@ -54,7 +54,8 @@ const ProductShowcaseList = () => {
     }, []);
 
     if (loading) {
-        return null;
+        // Hold the space while loading so the sections below don't jump when the showcase appears
+        return <div className="min-h-screen" aria-hidden="true" />;
     }
 
     const activeSections = sections.filter(s => s && s.enabled !== false && Array.isArray(s.items) && s.items.length > 0);

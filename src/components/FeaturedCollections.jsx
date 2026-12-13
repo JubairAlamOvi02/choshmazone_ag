@@ -27,11 +27,11 @@ const FeaturedCollections = ({ showAll = false, title = "Featured Collections" }
         const fetchCollectionsData = async () => {
             try {
                 setLoading(true);
-                // 1. Fetch categories
-                const categoriesData = await categoryParams.fetchAll();
-                
-                // 2. Fetch site settings
-                const settings = await settingsParams.fetchAll();
+                // Fetch categories and site settings at the same time
+                const [categoriesData, settings] = await Promise.all([
+                    categoryParams.fetchAll(),
+                    settingsParams.fetchAll()
+                ]);
                 const getSetting = (key) => settings.find(s => s.key === key)?.value;
 
                 // Parse featured categories setting if configured
