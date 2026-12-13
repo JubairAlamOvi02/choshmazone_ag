@@ -1,7 +1,7 @@
 # Pending Checklist
 
 Things still to do or confirm. An item is ticked `[x]` only after the owner confirms it is done.
-Last updated: 2026-12-10
+Last updated: 2026-12-13
 
 ## 1. Meta fake-order tracking (follow-up on 2026-12-09, Windows reminder "CZ Meta events check" at 10:00 AM)
 
@@ -46,7 +46,18 @@ Limits are adjustable in `private_config` (`order_limit_per_day`, `order_limit_p
 - [ ] Delete test orders `96CD1700` and `BA61636E`.
 - [x] Commit and push the Memory Bank updates (2026-12-10, commit 3a157eb).
 
+## 5. Speed and photos (2026-12-13)
+
+- [ ] **Delete the photo backup tables around 2026-12-20**, once all photos still look fine (run in Supabase SQL Editor):
+  ```sql
+  drop table public.backup_products_20261213;
+  drop table public.backup_site_settings_20261213;
+  ```
+  Expected: "Success. No rows returned". (Made before the "Optimize old photos" run; the old photo files are also still in storage.)
+
 ## Done
+- [x] Product save RLS error fixed by logging in again; 3 open products policies removed, only admins can change products (2026-12-13).
+- [x] Faster site: one database request instead of several, no page jumping, small icons, photos 33.9 MB -> 4.5 MB, full photos in product cards (2026-12-13, live).
 - [x] Meta CAPI Purchase events live and tested (2026-12-08).
 - [x] `OrderConfirmed` / `OrderCancelled` test events accepted by Meta (2026-12-08).
 - [x] "Fake" order status added in Admin > Orders > Order Statuses (2026-12-08).
