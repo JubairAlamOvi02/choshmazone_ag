@@ -11,6 +11,7 @@ import {
     Eye, Layers, Palette, ArrowRight, Mail, Phone, MapPin, Headphones, ExternalLink
 } from 'lucide-react';
 import { useToast } from '../../context/ToastContext';
+import OptimizePhotos from '../../components/admin/OptimizePhotos';
 import heroBannerFallback from '../../assets/hero_banner.webp';
 import promoBannerFallback from '../../assets/promo_banner.webp';
 import menFallback from '../../assets/product_1.webp';
@@ -277,6 +278,8 @@ const AdminMedia = () => {
                     </button>
                 </div>
             </div>
+
+            <OptimizePhotos />
 
             {tableMissing && (
                 <div className="bg-amber-50 border border-amber-200 rounded-[2rem] p-8 mb-10 animate-in zoom-in duration-500">
