@@ -19,6 +19,31 @@ import {
     getOrderStatusInfo 
 } from '../../lib/api/settings';
 
+// Subtotal and delivery charge as the customer was actually charged.
+// The database sets total_amount from the delivery zone the customer picked
+// (inside 70 / sub 100 / outside 120, free for 3+ items), so shipping can't be
+// worked out from the district alone. Use the saved item prices instead.
+const getOrderAmounts = (order) => {
+    const total = Number(order?.total_amount || 0);
+    const items = order?.order_items || [];
+    if (items.length > 0) {
+        const subtotal = items.reduce(
+            (sum, i) => sum + (Number(i.quantity) || 1) * Number(i.unit_price || 0),
+            0
+        );
+        if (subtotal <= total) {
+            return { subtotal, deliveryCharge: total - subtotal };
+        }
+    }
+    // Fallback (no items loaded): same rules as place_order() in the database
+    const addr = order?.shipping_address || {};
+    const qty = items.reduce((n, i) => n + (Number(i.quantity) || 1), 0);
+    const zoneCharges = { inside: 70, sub: 100, outside: 120 };
+    const deliveryCharge = qty >= 3 ? 0
+        : (zoneCharges[addr.delivery_zone] ?? calculateDeliveryCharge(addr.district));
+    return { subtotal: Math.max(0, total - deliveryCharge), deliveryCharge };
+};
+
 // Helper to format full order date and time
 const formatOrderDateTime = (dateStr) => {
     if (!dateStr) return 'N/A';
@@ -355,8 +380,7 @@ const generateFullOrderText = (order, getItemImgFn) => {
     const phone = addr.phone || 'N/A';
     const email = addr.email || 'N/A';
     const fullAddr = formatShippingAddress(addr);
-    const deliveryCharge = calculateDeliveryCharge(addr.district);
-    const subtotal = Math.max(0, (order.total_amount || 0) - deliveryCharge);
+    const { subtotal, deliveryCharge } = getOrderAmounts(order);
     const paidAmount = Number(order.payment_details?.paid_amount || 0);
     const dueAmount = Math.max(0, (order.total_amount || 0) - paidAmount);
 
@@ -433,8 +457,7 @@ const generateFullOrderHtml = (order, getItemImgFn) => {
     const phone = addr.phone || 'N/A';
     const email = addr.email || 'N/A';
     const fullAddrHtml = formatShippingAddress(addr).replace(/\n/g, '<br />');
-    const deliveryCharge = calculateDeliveryCharge(addr.district);
-    const subtotal = Math.max(0, (order.total_amount || 0) - deliveryCharge);
+    const { subtotal, deliveryCharge } = getOrderAmounts(order);
 
     const itemsRowsHtml = (order.order_items || []).map((item) => {
         const itemImg = getItemImgFn ? getItemImgFn(item) : (item.products?.image_url || '');
@@ -1818,11 +1841,11 @@ const AdminOrders = () => {
                                                 <div className="flex flex-col items-end gap-2.5 font-outfit w-full sm:w-auto">
                                                     <div className="flex justify-between w-full sm:w-[240px] text-sm text-text-muted">
                                                         <span>Subtotal</span>
-                                                        <span className="font-bold text-text-main">৳{(selectedOrder.total_amount - calculateDeliveryCharge(selectedOrder.shipping_address?.district)).toLocaleString()}</span>
+                                                        <span className="font-bold text-text-main">৳{getOrderAmounts(selectedOrder).subtotal.toLocaleString()}</span>
                                                     </div>
                                                     <div className="flex justify-between w-full sm:w-[240px] text-sm text-text-muted">
                                                         <span>Shipping</span>
-                                                        <span className="font-bold text-text-main">৳{calculateDeliveryCharge(selectedOrder.shipping_address?.district).toLocaleString()}</span>
+                                                        <span className="font-bold text-text-main">৳{getOrderAmounts(selectedOrder).deliveryCharge.toLocaleString()}</span>
                                                     </div>
                                                     <div className="flex justify-between w-full sm:w-[280px] text-xl font-bold text-text-main pt-2.5 mt-1 border-t border-border/50 uppercase tracking-tight">
                                                         <span>Total Amount</span>
