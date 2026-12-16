@@ -55,7 +55,7 @@ const CheckoutModal = () => {
         phone: '',
         email: user?.email || '',
         address: '',
-        district: 'Dhaka',
+        district: '',
         thana: '',
         notes: ''
     });
@@ -63,7 +63,7 @@ const CheckoutModal = () => {
     const [formErrors, setFormErrors] = useState({});
     const [phoneError, setPhoneError] = useState('');
     const [availableThanas, setAvailableThanas] = useState([]);
-    const [selectedDeliveryZone, setSelectedDeliveryZone] = useState('inside'); // 'inside' (70), 'sub' (100), 'outside' (120)
+    const [selectedDeliveryZone, setSelectedDeliveryZone] = useState(null); // null until district + thana are chosen; then 'inside' (70), 'sub' (100), 'outside' (120)
     const [isSubmitting, setIsSubmitting] = useState(false);
     const [stockError, setStockError] = useState(null);
 
@@ -88,43 +88,40 @@ const CheckoutModal = () => {
         };
     }, [isCheckoutModalOpen]);
 
-    // Update Thanas when district changes
+    // Update Thanas when district changes (customer must pick the thana themselves)
     useEffect(() => {
-        if (formData.district) {
-            const thanas = getThanas(formData.district);
-            setAvailableThanas(thanas);
-            
-            // Auto set first thana if current thana isn't in list
-            if (!thanas.includes(formData.thana)) {
-                setFormData(prev => ({ ...prev, thana: thanas[0] || '' }));
-            }
-
-            // Intelligent delivery zone default based on district
-            const lowerDistrict = formData.district.toLowerCase();
-            if (lowerDistrict === 'dhaka') {
-                setSelectedDeliveryZone(prev => (prev === 'sub' ? 'sub' : 'inside'));
-            } else if (lowerDistrict === 'gazipur' || lowerDistrict === 'narayanganj') {
-                setSelectedDeliveryZone('sub');
-            } else {
-                setSelectedDeliveryZone('outside');
-            }
-        } else {
-            setAvailableThanas([]);
-        }
+        setAvailableThanas(formData.district ? getThanas(formData.district) : []);
     }, [formData.district]);
 
-    // Watch Thana to refine Dhaka Sub-Urban
+    // Pick the delivery zone automatically once both district and thana are chosen.
+    // The customer can still change it afterwards.
     useEffect(() => {
-        if (formData.district?.toLowerCase() === 'dhaka' && formData.thana) {
-            const lowerThana = formData.thana.toLowerCase();
-            const isSubUrban = DHAKA_SUB_URBAN_AREAS.some(area => lowerThana.includes(area));
-            if (isSubUrban) {
-                setSelectedDeliveryZone('sub');
-            } else {
-                setSelectedDeliveryZone('inside');
-            }
+        if (!formData.district || !formData.thana) {
+            setSelectedDeliveryZone(null);
+            return;
         }
-    }, [formData.thana, formData.district]);
+        const lowerDistrict = formData.district.toLowerCase();
+        const lowerThana = formData.thana.toLowerCase();
+        if (lowerDistrict === 'dhaka') {
+            const isSubUrban = DHAKA_SUB_URBAN_AREAS.some(area => lowerThana.includes(area));
+            setSelectedDeliveryZone(isSubUrban ? 'sub' : 'inside');
+        } else if (lowerDistrict === 'gazipur' || lowerDistrict === 'narayanganj') {
+            setSelectedDeliveryZone('sub');
+        } else {
+            setSelectedDeliveryZone('outside');
+        }
+    }, [formData.district, formData.thana]);
+
+    // Clear the "choose delivery option" error once an option is selected (by hand or automatically)
+    useEffect(() => {
+        if (selectedDeliveryZone === null) return;
+        setFormErrors(prev => {
+            if (!prev.deliveryZone) return prev;
+            const updated = { ...prev };
+            delete updated.deliveryZone;
+            return updated;
+        });
+    }, [selectedDeliveryZone]);
 
     // Total items count and free delivery calculation
     const totalItemsCount = useMemo(() => {
@@ -144,11 +141,12 @@ const CheckoutModal = () => {
             case 'outside':
                 return 120;
             default:
-                return 70;
+                return null; // not chosen yet
         }
     }, [selectedDeliveryZone]);
 
-    const effectiveDeliveryCharge = isFreeDelivery ? 0 : baseDeliveryCharge;
+    const effectiveDeliveryCharge = isFreeDelivery ? 0 : (baseDeliveryCharge ?? 0);
+    const isDeliveryChosen = isFreeDelivery || selectedDeliveryZone !== null;
     const finalTotal = cartTotal + effectiveDeliveryCharge;
 
     const handleFieldChange = (e) => {
@@ -235,6 +233,11 @@ const CheckoutModal = () => {
         }
         if (!formData.thana.trim()) {
             errors.thana = 'থানা নির্বাচন করুন';
+        }
+
+        // 6. Delivery option (not needed when delivery is free)
+        if (!isDeliveryChosen) {
+            errors.deliveryZone = 'ডেলিভারি অপশন নির্বাচন করুন';
         }
 
         if (Object.keys(errors).length > 0) {
@@ -658,7 +661,7 @@ const CheckoutModal = () => {
                                         name="district"
                                         value={formData.district}
                                         onChange={handleFieldChange}
-                                        className="w-full pl-10 pr-8 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm text-slate-800 focus:outline-none focus:border-slate-800 focus:bg-white appearance-none cursor-pointer"
+                                        className={`w-full pl-10 pr-8 py-2.5 border rounded-xl ${formErrors.district ? 'bg-rose-50 border-rose-400' : 'bg-slate-50 border-slate-200'} text-sm text-slate-800 focus:outline-none focus:border-slate-800 focus:bg-white appearance-none cursor-pointer`}
                                     >
                                         <option value="">জেলা নির্বাচন করুন</option>
                                         {districtList.map(dist => (
@@ -687,9 +690,9 @@ const CheckoutModal = () => {
                                         value={formData.thana}
                                         onChange={handleFieldChange}
                                         disabled={availableThanas.length === 0}
-                                        className="w-full pl-10 pr-8 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm text-slate-800 focus:outline-none focus:border-slate-800 focus:bg-white appearance-none cursor-pointer disabled:opacity-50"
+                                        className={`w-full pl-10 pr-8 py-2.5 border rounded-xl ${formErrors.thana ? 'bg-rose-50 border-rose-400' : 'bg-slate-50 border-slate-200'} text-sm text-slate-800 focus:outline-none focus:border-slate-800 focus:bg-white appearance-none cursor-pointer disabled:opacity-50`}
                                     >
-                                        <option value="">থানা নির্বাচন করুন</option>
+                                        <option value="">{formData.district ? 'থানা নির্বাচন করুন' : 'আগে জেলা নির্বাচন করুন'}</option>
                                         {availableThanas.map(th => (
                                             <option key={th} value={th}>{th}</option>
                                         ))}
@@ -840,7 +843,8 @@ const CheckoutModal = () => {
                                 </div>
                             ) : (
                                 /* When Normal ( < 3 products): 3 radio options */
-                                <div className="border border-slate-200 rounded-2xl overflow-hidden divide-y divide-slate-100 bg-white">
+                                <>
+                                <div className={`border rounded-2xl overflow-hidden divide-y divide-slate-100 ${formErrors.deliveryZone ? 'border-rose-400 bg-rose-50' : 'border-slate-200 bg-white'}`}>
                                     <label 
                                         onClick={() => handleZoneSelect('inside')}
                                         className={`flex items-center justify-between p-3 cursor-pointer transition-colors ${
@@ -898,6 +902,12 @@ const CheckoutModal = () => {
                                         <span className="text-xs font-bold text-slate-900 font-outfit">Tk 120.00</span>
                                     </label>
                                 </div>
+                                {formErrors.deliveryZone ? (
+                                    <span className="text-[11px] font-bold text-rose-500 block">{formErrors.deliveryZone}</span>
+                                ) : !isDeliveryChosen && (
+                                    <span className="text-[11px] text-slate-500 block">জেলা ও থানা বেছে নিলে সঠিক অপশন নিজে থেকেই সিলেক্ট হবে, চাইলে বদলাতে পারবেন</span>
+                                )}
+                                </>
                             )}
                         </div>
 
@@ -914,13 +924,19 @@ const CheckoutModal = () => {
                                 {isFreeDelivery ? (
                                     <span className="font-bold text-emerald-600 font-outfit flex items-center gap-1.5">
                                         <span>Free</span>
-                                        <span className="text-[10px] text-slate-400 line-through">
-                                            Tk {baseDeliveryCharge.toFixed(2)}
-                                        </span>
+                                        {baseDeliveryCharge !== null && (
+                                            <span className="text-[10px] text-slate-400 line-through">
+                                                Tk {baseDeliveryCharge.toFixed(2)}
+                                            </span>
+                                        )}
                                     </span>
-                                ) : (
+                                ) : isDeliveryChosen ? (
                                     <span className="font-bold text-slate-900 font-outfit">
                                         Tk {effectiveDeliveryCharge.toFixed(2)}
+                                    </span>
+                                ) : (
+                                    <span className={`font-bold ${formErrors.deliveryZone ? 'text-rose-500' : 'text-slate-400'}`}>
+                                        অপশন বেছে নিন
                                     </span>
                                 )}
                             </div>
@@ -965,7 +981,9 @@ const CheckoutModal = () => {
                                 <>
                                     <ShoppingCart size={18} />
                                     <span>
-                                        অর্ডার করুন - Tk {finalTotal.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                                        {isDeliveryChosen
+                                            ? `অর্ডার করুন - Tk ${finalTotal.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
+                                            : 'অর্ডার করুন'}
                                     </span>
                                 </>
                             )}
