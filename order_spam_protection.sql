@@ -32,7 +32,12 @@ as $$
     select case when length(regexp_replace(coalesce(p, ''), '\D', '', 'g')) >= 10
                 then right(regexp_replace(p, '\D', '', 'g'), 10) end;
 $$;
-revoke all on function public.phone_key(text) from public, anon, authenticated;
+-- Everyone who can change an order must be able to run this: the index below
+-- calls it on every order update (e.g. an admin changing the status), and
+-- without it the update fails with "permission denied for function phone_key".
+-- It only turns a phone number into its last 10 digits, so it is safe to share.
+revoke all on function public.phone_key(text) from public;
+grant execute on function public.phone_key(text) to anon, authenticated, service_role;
 
 -- Speeds up the per-phone lookups
 create index if not exists orders_phone_key_idx
