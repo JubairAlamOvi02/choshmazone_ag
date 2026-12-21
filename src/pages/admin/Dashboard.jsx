@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
 import { supabase } from '../../lib/supabaseClient';
-import { TrendingUp, ShoppingBag, Clock, Glasses, Users, RefreshCcw, ArrowUpRight } from 'lucide-react';
+import { TrendingUp, ShoppingBag, Clock, Glasses, Users, RefreshCcw, CheckCircle, XCircle, AlertTriangle } from 'lucide-react';
 import { getOrderStatusInfo } from '../../lib/api/settings';
 
 import {
@@ -9,22 +9,18 @@ import {
 } from 'recharts';
 import DashboardSkeleton from '../../components/ui/DashboardSkeleton';
 import OrderTimes from '../../components/admin/OrderTimes';
+import OrderStatusBar from '../../components/admin/OrderStatusBar';
+import { countByStatus, isRealOrder } from '../../lib/orderTimes';
 
-const StatCard = ({ title, value, icon: Icon, bgColor, textColor, trend }) => (
-    <div className="bg-white p-6 rounded-2xl border border-border/50 shadow-sm hover:shadow-md transition-all duration-300">
+const StatCard = ({ title, value, icon: Icon, bgColor, textColor }) => (
+    <div className="bg-white p-4 md:p-6 rounded-2xl border border-border/50 shadow-sm hover:shadow-md transition-all duration-300">
         <div className="flex items-start justify-between mb-4">
             <div className={`p-3 rounded-xl ${bgColor}`}>
                 <Icon size={24} className={textColor} />
             </div>
-            {trend && (
-                <div className="flex items-center gap-1 text-green-500 text-xs font-bold font-outfit">
-                    <ArrowUpRight size={14} />
-                    {trend}
-                </div>
-            )}
         </div>
-        <h3 className="text-sm font-bold text-text-muted uppercase tracking-widest mb-1 font-outfit">{title}</h3>
-        <p className="text-2xl font-bold text-text-main font-outfit">{value}</p>
+        <h3 className="text-xs md:text-sm font-bold text-text-muted uppercase tracking-wider md:tracking-widest mb-1 font-outfit">{title}</h3>
+        <p className="text-xl md:text-2xl font-bold text-text-main font-outfit">{value}</p>
     </div>
 );
 
@@ -33,7 +29,7 @@ const Dashboard = () => {
         totalSales: 0,
         ordersCount: 0,
         productsCount: 0,
-        pendingOrders: 0,
+        statusCounts: countByStatus([]),
         customersCount: 0
     });
     const [orders, setOrders] = useState([]);
@@ -69,12 +65,12 @@ const Dashboard = () => {
 
             setOrders([...allOrders].reverse());
 
-            const activeOrders = allOrders.filter(o => o.status !== 'cancelled');
-            const totalSales = activeOrders.reduce((sum, order) => sum + Number(order.total_amount), 0);
-            const pendingOrders = allOrders.filter(o => o.status === 'pending').length;
+            // Fake and cancelled orders never count as sales
+            const realOrders = allOrders.filter(isRealOrder);
+            const totalSales = realOrders.reduce((sum, order) => sum + Number(order.total_amount), 0);
 
             // Process chart data (Last 7 days)
-            const salesByDate = allOrders.reduce((acc, order) => {
+            const salesByDate = realOrders.reduce((acc, order) => {
                 const date = new Date(order.created_at).toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
                 acc[date] = (acc[date] || 0) + Number(order.total_amount);
                 return acc;
@@ -105,7 +101,7 @@ const Dashboard = () => {
                 totalSales,
                 ordersCount: allOrders.length,
                 productsCount: productsCount || 0,
-                pendingOrders,
+                statusCounts: countByStatus(allOrders),
                 customersCount: customersCount || 0
             });
 
@@ -138,14 +134,13 @@ const Dashboard = () => {
                 </button>
             </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5 gap-6">
+            <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 md:gap-6">
                 <StatCard
                     title="Total Sales"
                     value={`৳${stats.totalSales.toLocaleString()}`}
                     icon={TrendingUp}
                     bgColor="bg-green-50"
                     textColor="text-green-600"
-                    trend="+12.5%"
                 />
                 <StatCard
                     title="Total Orders"
@@ -153,13 +148,6 @@ const Dashboard = () => {
                     icon={ShoppingBag}
                     bgColor="bg-indigo-50"
                     textColor="text-indigo-600"
-                />
-                <StatCard
-                    title="Pending"
-                    value={stats.pendingOrders}
-                    icon={Clock}
-                    bgColor="bg-amber-50"
-                    textColor="text-amber-600"
                 />
                 <StatCard
                     title="Products"
@@ -175,7 +163,37 @@ const Dashboard = () => {
                     bgColor="bg-slate-50"
                     textColor="text-slate-600"
                 />
+                <StatCard
+                    title="Pending"
+                    value={stats.statusCounts.pending}
+                    icon={Clock}
+                    bgColor="bg-amber-50"
+                    textColor="text-amber-600"
+                />
+                <StatCard
+                    title="Delivered"
+                    value={stats.statusCounts.delivered}
+                    icon={CheckCircle}
+                    bgColor="bg-emerald-50"
+                    textColor="text-emerald-700"
+                />
+                <StatCard
+                    title="Cancelled"
+                    value={stats.statusCounts.cancelled}
+                    icon={XCircle}
+                    bgColor="bg-red-50"
+                    textColor="text-red-700"
+                />
+                <StatCard
+                    title="Fake"
+                    value={stats.statusCounts.fake}
+                    icon={AlertTriangle}
+                    bgColor="bg-gray-100"
+                    textColor="text-gray-700"
+                />
             </div>
+
+            <OrderStatusBar counts={stats.statusCounts} />
 
             <div className="mt-12 grid grid-cols-1 lg:grid-cols-[2fr_1.2fr] gap-8">
                 {/* Sales Chart */}
