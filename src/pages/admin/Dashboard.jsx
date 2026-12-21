@@ -8,6 +8,7 @@ import {
     AreaChart, Area, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer
 } from 'recharts';
 import DashboardSkeleton from '../../components/ui/DashboardSkeleton';
+import OrderTimes from '../../components/admin/OrderTimes';
 
 const StatCard = ({ title, value, icon: Icon, bgColor, textColor, trend }) => (
     <div className="bg-white p-6 rounded-2xl border border-border/50 shadow-sm hover:shadow-md transition-all duration-300">
@@ -274,6 +275,8 @@ const Dashboard = () => {
                     </div>
                 </div>
             </div>
+
+            <OrderTimes orders={orders} />
         </div >
     );
 };
