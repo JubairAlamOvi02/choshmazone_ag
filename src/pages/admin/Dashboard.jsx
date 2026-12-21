@@ -10,7 +10,7 @@ import {
 import DashboardSkeleton from '../../components/ui/DashboardSkeleton';
 import OrderTimes from '../../components/admin/OrderTimes';
 import OrderStatusBar from '../../components/admin/OrderStatusBar';
-import { countByStatus, isRealOrder } from '../../lib/orderTimes';
+import { countByStatus, isSale } from '../../lib/orderTimes';
 
 const StatCard = ({ title, value, icon: Icon, bgColor, textColor }) => (
     <div className="bg-white p-4 md:p-6 rounded-2xl border border-border/50 shadow-sm hover:shadow-md transition-all duration-300">
@@ -65,12 +65,12 @@ const Dashboard = () => {
 
             setOrders([...allOrders].reverse());
 
-            // Fake and cancelled orders never count as sales
-            const realOrders = allOrders.filter(isRealOrder);
-            const totalSales = realOrders.reduce((sum, order) => sum + Number(order.total_amount), 0);
+            // Fake, cancelled, returned and refunded orders never count as sales
+            const salesOrders = allOrders.filter(isSale);
+            const totalSales = salesOrders.reduce((sum, order) => sum + Number(order.total_amount), 0);
 
             // Process chart data (Last 7 days)
-            const salesByDate = realOrders.reduce((acc, order) => {
+            const salesByDate = salesOrders.reduce((acc, order) => {
                 const date = new Date(order.created_at).toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
                 acc[date] = (acc[date] || 0) + Number(order.total_amount);
                 return acc;

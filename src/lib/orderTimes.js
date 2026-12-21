@@ -11,7 +11,6 @@ export const WEEK_DAYS = ['Saturday', 'Sunday', 'Monday', 'Tuesday', 'Wednesday'
 const NOT_REAL_STATUSES = new Set(['cancelled', 'canceled', 'fake', 'fake_order']);
 export const isRealOrder = (order) => !NOT_REAL_STATUSES.has(String(order.status || '').toLowerCase());
 
-// How many orders have each status, e.g. { pending: 94, confirmed: 60 }
 const SAME_STATUS = {
     completed: 'delivered',
     canceled: 'cancelled',
@@ -22,6 +21,11 @@ const statusKey = (rawStatus) => {
     const status = String(rawStatus || 'unknown').trim().toLowerCase().replace(/\s+/g, '_');
     return SAME_STATUS[status] || status;
 };
+// Orders whose money you keep: returned and refunded ones are not sales
+const NOT_SALES = new Set(['cancelled', 'fake', 'returned', 'refunded']);
+export const isSale = (order) => !NOT_SALES.has(statusKey(order.status));
+
+// How many orders have each status, e.g. { pending: 94, confirmed: 60 }
 export const countByStatus = (orders) => {
     const counts = {};
     orders.forEach(o => {
