@@ -51,12 +51,21 @@ const Dashboard = () => {
             setLoading(true);
 
             // 1. Fetch Orders and calculate Sales
-            const { data: allOrders, error: ordersError } = await supabase
-                .from('orders')
-                .select('*')
-                .order('created_at', { ascending: true });
+            // (Supabase returns at most 1000 rows per request, so read page by page)
+            const PAGE_SIZE = 1000;
+            const allOrders = [];
+            for (let from = 0; ; from += PAGE_SIZE) {
+                const { data: page, error: ordersError } = await supabase
+                    .from('orders')
+                    .select('*')
+                    .order('created_at', { ascending: true })
+                    .order('id', { ascending: true })
+                    .range(from, from + PAGE_SIZE - 1);
 
-            if (ordersError) throw ordersError;
+                if (ordersError) throw ordersError;
+                allOrders.push(...page);
+                if (page.length < PAGE_SIZE) break;
+            }
 
             setOrders([...allOrders].reverse());
 

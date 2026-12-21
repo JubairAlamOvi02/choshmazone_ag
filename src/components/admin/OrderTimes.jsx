@@ -1,15 +1,23 @@
 import React, { useMemo, useState } from 'react';
 import {
-    HEATMAP_DAYS, WEEK_DAYS, countLabel, hourLabel, hourRange,
+    ALL_TIME, WEEK_DAYS, countLabel, hourLabel, hourRange,
     isRealOrder, ordersByHour, ordersByWeekday
 } from '../../lib/orderTimes';
 
 const RANGES = [
     { days: 1, label: 'Today', note: 'today so far' },
     { days: 7, label: 'Last 7 days', note: 'in the last 7 days' },
-    { days: 30, label: 'Last 30 days', note: 'in the last 30 days' }
+    { days: 30, label: 'Last 30 days', note: 'in the last 30 days' },
+    { days: ALL_TIME, label: 'All time', note: 'since your first order' }
 ];
 
+// 28 days = exactly 4 of each weekday, so the days compare fairly
+const WEEK_RANGES = [
+    { days: 28, label: 'Last 4 weeks' },
+    { days: ALL_TIME, label: 'All time' }
+];
+
+const HOURS = Array.from({ length: 24 }, (_, h) => h);
 const HEAT_COLORS = ['#f4f4f4', '#f6edcf', '#ecdba0', '#dcc067', '#c09a2c', '#94720f', '#5f4806'];
 
 const sum = (list) => list.reduce((a, b) => a + b, 0);
@@ -19,6 +27,22 @@ const Tile = ({ label, value, note }) => (
         <p className="text-sm text-text-muted">{label}</p>
         <p className="text-xl font-bold text-text-main">{value}</p>
         <p className="text-sm text-text-muted">{note}</p>
+    </div>
+);
+
+const RangeButtons = ({ ranges, value, onChange }) => (
+    <div className="flex flex-wrap gap-2">
+        {ranges.map(r => (
+            <button
+                key={r.label}
+                type="button"
+                aria-pressed={r === value}
+                onClick={() => onChange(r)}
+                className={`px-4 py-2.5 rounded-xl text-xs font-bold border transition-colors ${r === value ? 'bg-primary text-white border-primary' : 'bg-white text-text-main border-border hover:bg-gray-50'}`}
+            >
+                {r.label}
+            </button>
+        ))}
     </div>
 );
 
@@ -39,36 +63,20 @@ const OrdersByHour = ({ orders, now }) => {
                     <h3 className="text-lg font-bold text-text-main uppercase tracking-tight">Orders by Hour</h3>
                     <p className="text-xs text-text-muted">When customers place orders, Bangladesh time</p>
                 </div>
-                <div className="flex flex-wrap gap-2">
-                    {RANGES.map(r => (
-                        <button
-                            key={r.days}
-                            type="button"
-                            aria-pressed={r === range}
-                            onClick={() => { setRange(r); setPicked(null); }}
-                            className={`px-4 py-2.5 rounded-xl text-xs font-bold border transition-colors ${r === range ? 'bg-primary text-white border-primary' : 'bg-white text-text-main border-border hover:bg-gray-50'}`}
-                        >
-                            {r.label}
-                        </button>
-                    ))}
-                </div>
+                <RangeButtons ranges={RANGES} value={range} onChange={(r) => { setRange(r); setPicked(null); }} />
             </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 mb-6">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 mb-6">
                 <Tile label="Busiest hour" value={total ? hourRange(peak) : 'None yet'} note={countLabel(max)} />
-                <Tile
-                    label="Evening, 6 PM to midnight"
-                    value={total ? `${Math.round((sum(counts.slice(18)) / total) * 100)}%` : '0%'}
-                    note="of these orders"
-                />
                 <Tile label="Total orders" value={total} note={range.note} />
             </div>
 
-            <p className="text-sm font-bold text-text-main mb-2 min-h-5" aria-live="polite">
+            <p className="hidden md:block text-sm font-bold text-text-main mb-2 min-h-5" aria-live="polite">
                 {active === null ? 'No orders in this period' : `${hourRange(active)}: ${countLabel(counts[active])}`}
             </p>
-            <div className="overflow-x-auto">
-                <div className="min-w-[288px]">
+            {/* Computer: 24 columns, each with its count on top and its time below */}
+            <div className="hidden md:block overflow-x-auto">
+                <div className="min-w-[860px]">
                     <div className="flex h-[220px] border-b border-border" onMouseLeave={() => setPicked(null)}>
                         {counts.map((count, hour) => (
                             <button
@@ -80,7 +88,7 @@ const OrdersByHour = ({ orders, now }) => {
                                 onClick={() => setPicked(hour)}
                                 className="flex-1 min-w-0 h-full flex flex-col justify-end items-center"
                             >
-                                {total > 0 && hour === peak && <span className="text-xs font-bold text-text-main mb-1">{count}</span>}
+                                <span className="text-xs font-bold text-text-main mb-1">{count}</span>
                                 <span
                                     className="block w-[60%] max-w-6 rounded-t"
                                     style={{ height: max ? (count / max) * 190 : 0, backgroundColor: hour === active ? '#0a0a0a' : '#a07d14' }}
@@ -89,36 +97,71 @@ const OrdersByHour = ({ orders, now }) => {
                         ))}
                     </div>
                     <div className="flex pt-2" aria-hidden="true">
-                        {[0, 3, 6, 9, 12, 15, 18, 21].map(h => (
-                            <span key={h} className="flex-1 text-[10px] sm:text-xs whitespace-nowrap text-text-muted">{hourLabel(h)}</span>
+                        {HOURS.map(h => (
+                            <span key={h} className="flex-1 min-w-0 text-center text-[11px] whitespace-nowrap text-text-muted">{hourLabel(h)}</span>
                         ))}
                     </div>
                 </div>
             </div>
+
+            {/* Phone: one row per hour, because 24 time labels don't fit side by side */}
+            <ul className="md:hidden space-y-1">
+                {counts.map((count, hour) => (
+                    <li key={hour} className="flex items-center gap-2 h-6 text-xs">
+                        <span className="w-12 shrink-0 text-text-muted whitespace-nowrap">{hourLabel(hour)}</span>
+                        <span className="flex-1 min-w-0 flex items-center gap-2">
+                            <span
+                                className="block h-4 rounded-r"
+                                style={{ width: max ? `${(count / max) * 85}%` : 0, backgroundColor: total > 0 && hour === peak ? '#0a0a0a' : '#a07d14' }}
+                            />
+                            <span className="font-bold text-text-main">{count}</span>
+                        </span>
+                    </li>
+                ))}
+            </ul>
         </section>
     );
 };
 
 const BusyTimesByDay = ({ orders, now }) => {
-    const grid = useMemo(() => ordersByWeekday(orders, now), [orders, now]);
+    const [range, setRange] = useState(WEEK_RANGES[0]);
+    const grid = useMemo(() => ordersByWeekday(orders, range.days, now), [orders, range, now]);
     const dayTotals = grid.map(sum);
     const total = sum(dayTotals);
     const max = Math.max(...grid.flat());
     const bestCell = grid.flat().indexOf(max);
     const bestDayTotal = Math.max(...dayTotals);
-    const colorStep = (count) => (max ? Math.ceil((count / max) * 6) : 0);
+
+    const cell = (day, hour) => {
+        const count = grid[day][hour];
+        const step = max ? Math.ceil((count / max) * 6) : 0;
+        return (
+            <td
+                key={`${day}-${hour}`}
+                title={`${WEEK_DAYS[day]}, ${hourRange(hour)}: ${countLabel(count)}`}
+                className="h-8 md:h-10 rounded text-xs font-medium"
+                style={{ backgroundColor: HEAT_COLORS[step], color: step > 4 ? '#ffffff' : '#333333' }}
+            >
+                {count}
+            </td>
+        );
+    };
+    const tableClass = 'w-full table-fixed border-separate border-spacing-0.5 text-center';
 
     return (
         <section className="bg-white p-5 md:p-8 rounded-3xl border border-border/50 shadow-sm min-w-0">
-            <div className="mb-6">
-                <h3 className="text-lg font-bold text-text-main uppercase tracking-tight">Busy Times by Day</h3>
-                <p className="text-xs text-text-muted">Last {HEATMAP_DAYS / 7} weeks, Bangladesh time. Darker means more orders.</p>
+            <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 mb-6">
+                <div>
+                    <h3 className="text-lg font-bold text-text-main uppercase tracking-tight">Busy Times by Day</h3>
+                    <p className="text-xs text-text-muted">Bangladesh time. Darker means more orders.</p>
+                </div>
+                <RangeButtons ranges={WEEK_RANGES} value={range} onChange={setRange} />
             </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 mb-6">
                 <Tile
                     label="Busiest time"
-                    value={total ? `${WEEK_DAYS[Math.floor(bestCell / 12)]}, ${hourRange((bestCell % 12) * 2, 2)}` : 'None yet'}
+                    value={total ? `${WEEK_DAYS[Math.floor(bestCell / 24)]}, ${hourRange(bestCell % 24)}` : 'None yet'}
                     note={countLabel(max)}
                 />
                 <Tile
@@ -128,36 +171,48 @@ const BusyTimesByDay = ({ orders, now }) => {
                 />
             </div>
 
-            <div className="overflow-x-auto">
-                <table className="w-full min-w-[720px] table-fixed border-separate border-spacing-0.5 text-center">
+            {/* Computer: days down, 24 hours across */}
+            <div className="hidden md:block overflow-x-auto">
+                <table className={`${tableClass} min-w-[860px]`}>
                     <thead>
                         <tr>
-                            <th className="w-24"><span className="sr-only">Day</span></th>
-                            {grid[0].map((_, i) => (
-                                <th key={i} scope="col" className="pb-1 text-xs font-medium text-text-muted">{hourLabel(i * 2)}</th>
+                            <th className="w-20"><span className="sr-only">Day</span></th>
+                            {HOURS.map(h => (
+                                <th key={h} scope="col" className="pb-1 text-[10px] font-medium text-text-muted whitespace-nowrap">{hourLabel(h)}</th>
                             ))}
                         </tr>
                     </thead>
                     <tbody>
-                        {grid.map((row, d) => (
-                            <tr key={WEEK_DAYS[d]}>
-                                <th scope="row" className="text-left text-sm font-bold text-text-main">{WEEK_DAYS[d]}</th>
-                                {row.map((count, i) => (
-                                    <td
-                                        key={i}
-                                        title={`${WEEK_DAYS[d]}, ${hourRange(i * 2, 2)}: ${countLabel(count)}`}
-                                        className="h-10 rounded text-sm font-medium"
-                                        style={{ backgroundColor: HEAT_COLORS[colorStep(count)], color: colorStep(count) > 4 ? '#ffffff' : '#333333' }}
-                                    >
-                                        {count}
-                                    </td>
-                                ))}
+                        {WEEK_DAYS.map((name, d) => (
+                            <tr key={name}>
+                                <th scope="row" className="text-left text-xs font-bold text-text-main">{name}</th>
+                                {HOURS.map(h => cell(d, h))}
                             </tr>
                         ))}
                     </tbody>
                 </table>
             </div>
-            <p className="mt-3 text-xs text-text-muted">Each box covers 2 hours, starting at the time shown above it.</p>
+
+            {/* Phone: 24 hours down, days across, so the whole week fits without swiping */}
+            <table className={`${tableClass} md:hidden`}>
+                <thead>
+                    <tr>
+                        <th className="w-12"><span className="sr-only">Hour</span></th>
+                        {WEEK_DAYS.map(name => (
+                            <th key={name} scope="col" className="pb-1 text-xs font-bold text-text-main">{name.slice(0, 3)}</th>
+                        ))}
+                    </tr>
+                </thead>
+                <tbody>
+                    {HOURS.map(h => (
+                        <tr key={h}>
+                            <th scope="row" className="text-left text-xs font-medium text-text-muted whitespace-nowrap">{hourLabel(h)}</th>
+                            {WEEK_DAYS.map((_, d) => cell(d, h))}
+                        </tr>
+                    ))}
+                </tbody>
+            </table>
+            <p className="mt-3 text-xs text-text-muted">Each box covers 1 hour, starting at the time shown.</p>
         </section>
     );
 };

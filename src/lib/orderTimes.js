@@ -5,17 +5,17 @@ const HOUR_MS = 60 * 60 * 1000;
 const DAY_MS = 24 * HOUR_MS;
 const BD_OFFSET_MS = 6 * HOUR_MS;
 
-export const HEATMAP_DAYS = 28; // exactly 4 of each weekday
+export const ALL_TIME = Infinity;
 export const WEEK_DAYS = ['Saturday', 'Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday'];
 
 const NOT_REAL_STATUSES = new Set(['cancelled', 'canceled', 'fake', 'fake_order']);
 export const isRealOrder = (order) => !NOT_REAL_STATUSES.has(String(order.status || '').toLowerCase());
 
 export const hourLabel = (hour) => `${(hour % 12) || 12} ${hour % 24 < 12 ? 'AM' : 'PM'}`;
-export const hourRange = (hour, length = 1) => `${hourLabel(hour)} to ${hourLabel(hour + length)}`;
+export const hourRange = (hour) => `${hourLabel(hour)} to ${hourLabel(hour + 1)}`;
 export const countLabel = (n) => `${n} ${n === 1 ? 'order' : 'orders'}`;
 
-// Orders from the last `days` Bangladesh calendar days, today included
+// Orders from the last `days` Bangladesh calendar days, today included (ALL_TIME = every order)
 const inLastDays = (orders, days, now) => {
     const today = Math.floor((now + BD_OFFSET_MS) / DAY_MS);
     return orders
@@ -34,11 +34,11 @@ export const ordersByHour = (orders, days, now) => {
     return counts;
 };
 
-// 7 rows (Saturday first) of 12 two-hour counts
-export const ordersByWeekday = (orders, now) => {
-    const grid = WEEK_DAYS.map(() => Array(12).fill(0));
-    inLastDays(orders, HEATMAP_DAYS, now).forEach(d => {
-        grid[(d.getUTCDay() + 1) % 7][Math.floor(d.getUTCHours() / 2)]++;
+// 7 rows (Saturday first) of 24 hourly counts
+export const ordersByWeekday = (orders, days, now) => {
+    const grid = WEEK_DAYS.map(() => Array(24).fill(0));
+    inLastDays(orders, days, now).forEach(d => {
+        grid[(d.getUTCDay() + 1) % 7][d.getUTCHours()]++;
     });
     return grid;
 };
