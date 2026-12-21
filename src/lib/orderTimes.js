@@ -11,14 +11,22 @@ export const WEEK_DAYS = ['Saturday', 'Sunday', 'Monday', 'Tuesday', 'Wednesday'
 const NOT_REAL_STATUSES = new Set(['cancelled', 'canceled', 'fake', 'fake_order']);
 export const isRealOrder = (order) => !NOT_REAL_STATUSES.has(String(order.status || '').toLowerCase());
 
-// How many orders are pending, delivered, cancelled or fake; every other status goes in `other`
+// How many orders have each status, e.g. { pending: 94, confirmed: 60 }
+const SAME_STATUS = {
+    completed: 'delivered',
+    canceled: 'cancelled',
+    fake_order: 'fake',
+    partially_paid: 'partial_payment'
+};
+const statusKey = (rawStatus) => {
+    const status = String(rawStatus || 'unknown').trim().toLowerCase().replace(/\s+/g, '_');
+    return SAME_STATUS[status] || status;
+};
 export const countByStatus = (orders) => {
-    const counts = { pending: 0, delivered: 0, cancelled: 0, fake: 0, other: 0 };
-    const sameAs = { canceled: 'cancelled', fake_order: 'fake' };
+    const counts = {};
     orders.forEach(o => {
-        const status = String(o.status || '').toLowerCase();
-        const key = sameAs[status] || status;
-        counts[Object.hasOwn(counts, key) ? key : 'other']++;
+        const key = statusKey(o.status);
+        counts[key] = (counts[key] || 0) + 1;
     });
     return counts;
 };

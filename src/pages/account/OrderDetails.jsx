@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { useParams, Link } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
 import { supabase } from '../../lib/supabaseClient';
+import { mergeCompletedStatus } from '../../lib/api/settings';
 import Navbar from '../../components/Navbar';
 import Footer from '../../components/Footer';
 import {
@@ -36,7 +37,7 @@ const OrderDetails = () => {
                 .single();
 
             if (error) throw error;
-            setOrder(data);
+            setOrder(data && { ...data, status: mergeCompletedStatus(data.status) });
         } catch (error) {
             console.error('Error fetching order details:', error);
         } finally {
@@ -79,8 +80,7 @@ const OrderDetails = () => {
 
     const currentStepIndex = steps.findIndex(step => step.status === order.status) !== -1
         ? steps.findIndex(step => step.status === order.status)
-        // If status is 'completed', assume it's delivered for the timeline visual
-        : (order.status === 'completed' ? 3 : 0);
+        : 0;
 
     const getItemImage = (item) => {
         if (!item) return '';
@@ -134,7 +134,7 @@ const OrderDetails = () => {
                                 </div>
                                 <div className={`
                                     inline-flex items-center gap-2 px-4 py-2 rounded-full text-sm font-bold uppercase tracking-widest self-start md:self-auto
-                                    ${order.status === 'completed' ? 'bg-green-100 text-green-700' : 'bg-amber-100 text-amber-700'}
+                                    ${order.status === 'delivered' ? 'bg-green-100 text-green-700' : 'bg-amber-100 text-amber-700'}
                                 `}>
                                     {order.status}
                                 </div>

@@ -630,7 +630,8 @@ export const settingsParams = {
             const parsed = typeof raw === 'string' ? JSON.parse(raw) : raw;
             if (Array.isArray(parsed) && parsed.length > 0) {
                 // Ensure every status has minimum required properties
-                return parsed.map((item, idx) => {
+                // (Completed was merged into Delivered, so an older saved list may still hold it)
+                return parsed.filter(item => item.id !== 'completed').map((item, idx) => {
                     const preset = STATUS_COLOR_PRESETS[item.color] || STATUS_COLOR_PRESETS.blue;
                     return {
                         id: item.id || `status_${idx}`,
@@ -809,16 +810,6 @@ export const DEFAULT_ORDER_STATUSES = [
         description: 'Parcel successfully delivered to customer'
     },
     {
-        id: 'completed',
-        label: 'Completed',
-        color: 'green',
-        bgColor: '#DCFCE7',
-        textColor: '#15803D',
-        borderColor: '#BBF7D0',
-        isDefault: true,
-        description: 'Order fulfilled and payment fully settled'
-    },
-    {
         id: 'cancelled',
         label: 'Cancelled',
         color: 'red',
@@ -850,12 +841,17 @@ export const DEFAULT_ORDER_STATUSES = [
     }
 ];
 
+// Completed and Delivered are one status: Delivered
+export const mergeCompletedStatus = (status) => (
+    String(status || '').toLowerCase().trim() === 'completed' ? 'delivered' : status
+);
+
 export const getOrderStatusInfo = (statusId, customStatuses = null) => {
     const list = Array.isArray(customStatuses) && customStatuses.length > 0 
         ? customStatuses 
         : DEFAULT_ORDER_STATUSES;
     
-    const normalized = (statusId || '').toLowerCase().trim();
+    const normalized = mergeCompletedStatus((statusId || '').toLowerCase().trim());
     const found = list.find(s => s.id?.toLowerCase() === normalized || s.label?.toLowerCase() === normalized);
 
     if (found) {
@@ -886,8 +882,6 @@ export const getOrderStatusInfo = (statusId, customStatuses = null) => {
             return { id: 'shipped', label: 'Shipped', bgColor: '#E0E7FF', textColor: '#4338CA', borderColor: '#C7D2FE', badgeClass: 'bg-indigo-100 text-indigo-700' };
         case 'delivered':
             return { id: 'delivered', label: 'Delivered', bgColor: '#D1FAE5', textColor: '#047857', borderColor: '#A7F3D0', badgeClass: 'bg-emerald-100 text-emerald-700' };
-        case 'completed':
-            return { id: 'completed', label: 'Completed', bgColor: '#DCFCE7', textColor: '#15803D', borderColor: '#BBF7D0', badgeClass: 'bg-green-100 text-green-700' };
         case 'cancelled':
             return { id: 'cancelled', label: 'Cancelled', bgColor: '#FEE2E2', textColor: '#B91C1C', borderColor: '#FECACA', badgeClass: 'bg-red-100 text-red-700' };
         case 'returned':

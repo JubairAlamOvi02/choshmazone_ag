@@ -1,6 +1,7 @@
 
 import { supabase } from '../supabaseClient';
 import { cacheManager } from '../cache';
+import { mergeCompletedStatus } from './settings';
 import { getMetaCookie } from '../metaPixel';
 import { getVisitorId } from '../tracker';
 
@@ -186,7 +187,7 @@ export const orderParams = {
             .order('created_at', { ascending: false });
 
         if (error) throw error;
-        return data;
+        return (data || []).map(o => ({ ...o, status: mergeCompletedStatus(o.status) }));
     },
 
     // Fetch order by ID

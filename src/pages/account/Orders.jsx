@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { useAuth } from '../../context/AuthContext';
 import { supabase } from '../../lib/supabaseClient';
+import { mergeCompletedStatus } from '../../lib/api/settings';
 import { Link } from 'react-router-dom';
 import Navbar from '../../components/Navbar';
 import Footer from '../../components/Footer';
@@ -37,7 +38,7 @@ const UserOrders = () => {
                 .order('created_at', { ascending: false });
 
             if (error) throw error;
-            setOrders(data);
+            setOrders((data || []).map(o => ({ ...o, status: mergeCompletedStatus(o.status) })));
         } catch (error) {
             console.error('Error fetching orders:', error);
         } finally {
@@ -94,9 +95,9 @@ const UserOrders = () => {
 
                                             <div className={`
                                                 inline-flex items-center gap-2 px-4 py-2 rounded-full text-xs font-bold uppercase tracking-widest
-                                                ${order.status === 'completed' ? 'bg-green-50 text-green-600' : 'bg-amber-50 text-amber-600'}
+                                                ${order.status === 'delivered' ? 'bg-green-50 text-green-600' : 'bg-amber-50 text-amber-600'}
                                             `}>
-                                                {order.status === 'completed' ? <CheckCircle2 size={14} /> : <Clock size={14} />}
+                                                {order.status === 'delivered' ? <CheckCircle2 size={14} /> : <Clock size={14} />}
                                                 {order.status}
                                             </div>
                                         </div>

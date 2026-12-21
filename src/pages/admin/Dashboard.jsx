@@ -165,28 +165,28 @@ const Dashboard = () => {
                 />
                 <StatCard
                     title="Pending"
-                    value={stats.statusCounts.pending}
+                    value={stats.statusCounts.pending || 0}
                     icon={Clock}
                     bgColor="bg-amber-50"
                     textColor="text-amber-600"
                 />
                 <StatCard
                     title="Delivered"
-                    value={stats.statusCounts.delivered}
+                    value={stats.statusCounts.delivered || 0}
                     icon={CheckCircle}
                     bgColor="bg-emerald-50"
                     textColor="text-emerald-700"
                 />
                 <StatCard
                     title="Cancelled"
-                    value={stats.statusCounts.cancelled}
+                    value={stats.statusCounts.cancelled || 0}
                     icon={XCircle}
                     bgColor="bg-red-50"
                     textColor="text-red-700"
                 />
                 <StatCard
                     title="Fake"
-                    value={stats.statusCounts.fake}
+                    value={stats.statusCounts.fake || 0}
                     icon={AlertTriangle}
                     bgColor="bg-gray-100"
                     textColor="text-gray-700"
